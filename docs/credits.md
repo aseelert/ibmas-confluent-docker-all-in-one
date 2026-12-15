@@ -4,4 +4,4 @@
 * Debezium and the Datagen connector come from Confluent Hub. Apache Flink, Apache Kafka and PostgreSQL are used as published.
 * The test data generator is [ibmas-datagen-insurance](https://github.com/aseelert/ibmas-datagen-insurance), published as [aseelert/insurance-data-generator](https://hub.docker.com/r/aseelert/insurance-data-generator).
 * The OpenShift twin of this repository is [ibmas-confluent-openshift](https://github.com/aseelert/ibmas-confluent-openshift). Parts of the data model and naming documentation were taken from it.
-* Documentation built with [MkDocs Material](https://squidfunnel.github.io/mkdocs-material/).
+* Documentation built with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/).

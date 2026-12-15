@@ -38,7 +38,7 @@ cp .env.example .env            # optional, every value has a default
 bin/demo up
 ```
 
-The first start builds the Connect image (it downloads the two connector plugins) and pulls about 4 GiB of images. After that, a start takes about two minutes. Compose waits for each service to be healthy before it starts the next.
+The first start builds the Connect image (it downloads the two connector plugins) and pulls the images (about 7 GB on disk including Flink; the Connect image shares layers with the Confluent base image). After that, a start takes about two minutes. Compose waits for each service to be healthy before it starts the next.
 
 Register the Debezium connector and its topics:
 

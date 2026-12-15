@@ -52,6 +52,11 @@ cmd_flink() {
   "${DC[@]}" --profile flink up -d --build --quiet-build flink-jobmanager flink-taskmanager
   wait_http "http://localhost:$P_FLINK/overview" 120
   # open source Flink does not create topics: create the output topics first, upsert tables compacted
+  # the four bronze topics must exist too, or the Flink sources fail until they do (the generator creates the direct ones on its first send)
+  for topic in insurance.bronze.customers insurance.bronze.policies insurance.bronze.customers_direct insurance.bronze.policies_direct; do
+    broker kafka-topics --bootstrap-server broker:29092 --create --if-not-exists --topic "$topic" --partitions 3 --replication-factor 1 \
+      --config retention.ms=345600000 >/dev/null
+  done
   while read -r topic policy; do
     broker kafka-topics --bootstrap-server broker:29092 --create --if-not-exists --topic "$topic" --partitions 3 --replication-factor 1 \
       --config cleanup.policy="$policy" >/dev/null

@@ -63,3 +63,7 @@ The tags `2.0.0` and `latest` are multi-arch. The older tag `CFK-ORA-PG` is amd6
 ## Image pulls fail with `toomanyrequests`
 
 Docker Hub allows 100 anonymous pulls per 6 hours per IP. Run `docker login` once.
+
+## Flink job is `RESTARTING` right after the first submit
+
+A source topic did not exist yet. The generator creates `insurance.bronze.customers_direct` and `policies_direct` only on its first send, and Debezium topics are created by `bin/demo connector`. A Flink Kafka source fails while its topic is missing and retries. `bin/demo flink` now creates all four bronze topics before it submits the SQL, and the job recovers on its own as soon as the topics exist (found in a clean start test).
