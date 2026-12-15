@@ -3,7 +3,7 @@
 | You want to | Run | What happens |
 |---|---|---|
 | Pause and continue later | `bin/demo down` | containers are removed, your data stays in Docker volumes. `bin/demo up` brings it back |
-| Start from zero | `bin/demo reset` | asks for `yes`, then deletes the containers and the data volumes of this project |
+| Start from zero | `bin/demo reset` | asks for `yes`, then deletes the containers and the data volumes of this project, Oracle and Flink included |
 | Save memory but keep it running | `docker compose stop control-center prometheus alertmanager kafka-ui` | stops the web consoles (about 1 GiB) |
 
 `reset` only touches this project (`confluent-demo`). It never runs a global clean-up and never touches your other containers.

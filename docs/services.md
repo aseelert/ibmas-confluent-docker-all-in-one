@@ -16,11 +16,12 @@ The compose project is called `confluent-demo`. All containers share one network
 | 8087 | Insurance generator | `PORT_DATAGEN` | |
 | 8080 | Kafbat UI | `PORT_KAFKA_UI` | read-only topics, messages, schemas, Connect |
 | 8082 | Flink web UI and REST | `PORT_FLINK` | profile `flink`; 8082 on the host, 8081 inside |
+| 1521 | Oracle Database Free (`FREEPDB1`) | `PORT_ORACLE` | profile `oracle`; see [Oracle (optional)](oracle.md) |
 
 Before the first start check that they are free:
 
 ```bash
-lsof -iTCP -sTCP:LISTEN -P | grep -E ':(8080|9092|8081|8083|9021|9090|9093|5432|8087|8082)\b'
+lsof -iTCP -sTCP:LISTEN -P | grep -E ':(8080|9092|8081|8083|9021|9090|9093|5432|8087|8082|1521)\b'
 ```
 
 If one is taken, set another value in `.env` (for example `PORT_POSTGRES=15432`). Containers keep using the internal ports, so only your own clients change.
@@ -40,7 +41,8 @@ If one is taken, set another value in `.env` (for example `PORT_POSTGRES=15432`)
 | `datagen-init` | one-shot `init-db`: roles `datagen` and `debezium`, database `insurance`, tables, publication `dbz_insurance` | postgres | |
 | `datagen` | the generator UI and API | datagen-init, broker, Schema Registry | |
 | `datagen-stream` | profile `stream`: new customers and updates every 10 s | datagen-init | |
-| `flink-jobmanager`, `flink-taskmanager` | profile `flink` | | 1 GiB and 2 GiB process size |
+| `flink-jobmanager`, `flink-taskmanager` | profile `flink`; checkpoints in the shared volume `flink-checkpoints` | | 1 GiB and 2 GiB process size |
+| `oracle` | profile `oracle`: Oracle Database Free, ARCHIVELOG, supplemental logging, users `CDC` and `CDCDEMO` (`oracle/init/`), volume `oracle-data` | | about 2 to 3 GiB |
 
 ## Profiles
 
@@ -49,8 +51,9 @@ If one is taken, set another value in `.env` (for example `PORT_POSTGRES=15432`)
 | `docker compose up -d` | everything except Flink and the stream loop |
 | `docker compose --profile flink up -d` | plus Flink |
 | `docker compose --profile stream up -d` | plus a continuous generator loop |
+| `ORACLE_ENABLED=true docker compose --profile oracle up -d` | plus Oracle, and the generator writes to it |
 
-`bin/demo up --profile flink` does the same as the second line.
+`bin/demo up --profile flink` does the same as the second line. `bin/demo up --profile oracle` sets `ORACLE_ENABLED=true` for you.
 
 ## Versions and tags
 
@@ -65,6 +68,5 @@ All tags can be changed in `.env`. Every tag below was checked against Docker Hu
 | `postgres` | 18 | OpenShift variant: `quay.io/sclorg/postgresql-18-c9s` |
 | Apache Flink | 2.3.1 (`flink:2.3.1-scala_2.12-java17`) | the Kafka connector jar `5.1.0-2.3` and `flink-sql-avro-confluent-registry` 2.3.1 are added from Maven Central |
 | `ghcr.io/kafbat/kafka-ui` | v1.5.1 | latest release, amd64 and arm64 |
-| `aseelert/insurance-data-generator` | 2.0.1 | amd64 and arm64 |
-
-The older generator tag `CFK-ORA-PG` is amd64 only. If you use it on Apple Silicon, add `platform: linux/amd64` to the three generator services.
+| `aseelert/insurance-data-generator` | 2.0.2 | amd64 and arm64 |
+| `container-registry.oracle.com/database/free` | 23.26.3.0 | Oracle AI Database 26ai Free (release 23.26.3), amd64 and arm64, profile `oracle` |

@@ -85,6 +85,7 @@ nav:
   - What you need: requirements.md
   - Start in 5 steps: quickstart.md
   - Check that it works: verify.md
+  - Oracle (optional): oracle.md
   - Stop and clean up: cleanup.md
   - Troubleshooting: troubleshooting.md
   - Going deeper:

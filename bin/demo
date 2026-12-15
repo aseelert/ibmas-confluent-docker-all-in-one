@@ -7,19 +7,29 @@ PW=${STACK_PASSWORD:-confluent}
 DC=(docker compose)
 P_BROKER=${PORT_BROKER:-9092}; P_SR=${PORT_SCHEMA_REGISTRY:-8081}; P_CONNECT=${PORT_CONNECT:-8083}
 P_C3=${PORT_C3:-9021}; P_PG=${PORT_POSTGRES:-5432}; P_DATAGEN=${PORT_DATAGEN:-8087}; P_FLINK=${PORT_FLINK:-8082}; P_UI=${PORT_KAFKA_UI:-8080}
+P_ORA=${PORT_ORACLE:-1521}
+ALL_PROFILES=(--profile flink --profile stream --profile oracle)
 CONNECTOR=insurance-postgres
 
 say() { printf '%s\n' "$*"; }
-broker() { "${DC[@]}" exec -T broker "$@"; }
+broker() { "${DC[@]}" exec -T broker "$@" </dev/null; }     # </dev/null: never eat the stdin of a `while read` loop
 wait_http() { # wait_http <url> <seconds>
   local i; for i in $(seq 1 "$2"); do curl -fs -o /dev/null "$1" && return 0; sleep 1; done
   say "timeout waiting for $1" >&2; return 1
 }
 
-cmd_up() { "${DC[@]}" "${@}" up -d --build --quiet-build; say; cmd_urls; }
-cmd_down() { "${DC[@]}" --profile flink --profile stream down; }
-cmd_status() { "${DC[@]}" --profile flink --profile stream ps -a --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'; }
-cmd_logs() { "${DC[@]}" --profile flink --profile stream logs -f --tail 100 "$@"; }
+# Oracle in use: the generator writes to it, the live stream too (unless .env says otherwise)
+oracle_on() { export ORACLE_ENABLED=${ORACLE_ENABLED:-true} STREAM_SINKS=${STREAM_SINKS:-postgres,kafka,oracle}; }
+
+cmd_up() {
+  # --profile oracle also switches the generator to Oracle (ORACLE_ENABLED=true), unless .env says otherwise
+  case " $* " in *" oracle "*|*"--profile=oracle"*) oracle_on;; esac
+  case ",${COMPOSE_PROFILES:-}," in *,oracle,*) oracle_on;; esac
+  "${DC[@]}" "${@}" up -d --build; say; cmd_urls
+}
+cmd_down() { "${DC[@]}" "${ALL_PROFILES[@]}" down; }
+cmd_status() { "${DC[@]}" "${ALL_PROFILES[@]}" ps -a --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'; }
+cmd_logs() { "${DC[@]}" "${ALL_PROFILES[@]}" logs -f --tail 100 "$@"; }
 
 cmd_urls() {
   cat <<EOT
@@ -31,6 +41,9 @@ Kafka Connect      http://localhost:$P_CONNECT/connectors
 Flink UI           http://localhost:$P_FLINK   (profile flink)
 Kafka (host)       localhost:$P_BROKER
 PostgreSQL         localhost:$P_PG   database insurance, user postgres, password $PW
+                   jdbc:postgresql://localhost:$P_PG/insurance   (inside the stack: jdbc:postgresql://postgres:5432/insurance)
+Oracle             localhost:$P_ORA/FREEPDB1   (profile oracle) user cdcdemo or SYSTEM, password $PW
+                   jdbc:oracle:thin:@//localhost:$P_ORA/FREEPDB1   (inside the stack: jdbc:oracle:thin:@//oracle:1521/FREEPDB1)
 EOT
 }
 
@@ -41,16 +54,16 @@ cmd_connector() {
       --config retention.ms=345600000 >/dev/null
     say "topic $t ready"
   done
-  local body; body=$(sed "s/__PASSWORD__/$PW/" config/connector.json)
-  # PUT on /connectors/<name>/config creates or updates, so this can run again
-  printf '%s' "$body" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["config"]))' \
+  # PUT on /connectors/<name>/config creates or updates, so this can run again. The password goes in through python, not sed,
+  # so any character in STACK_PASSWORD (/, &, ", \) stays as it is.
+  PW="$PW" python3 -c 'import json,os,sys; c=json.load(sys.stdin)["config"]; print(json.dumps({k: v.replace("__PASSWORD__", os.environ["PW"]) if isinstance(v, str) else v for k, v in c.items()}))' < config/connector.json \
     | curl -fsS -X PUT -H 'Content-Type: application/json' -d @- "http://localhost:$P_CONNECT/connectors/$CONNECTOR/config" | python3 -c 'import json,sys; print("connector", json.load(sys.stdin)["name"], "registered")'
   sleep 5
   curl -fs "http://localhost:$P_CONNECT/connectors/$CONNECTOR/status"; echo
 }
 
 cmd_flink() {
-  "${DC[@]}" --profile flink up -d --build --quiet-build flink-jobmanager flink-taskmanager
+  "${DC[@]}" --profile flink up -d --build flink-jobmanager flink-taskmanager
   wait_http "http://localhost:$P_FLINK/overview" 120
   # open source Flink does not create topics: create the output topics first, upsert tables compacted
   # the four bronze topics must exist too, or the Flink sources fail until they do (the generator creates the direct ones on its first send)
@@ -61,6 +74,9 @@ cmd_flink() {
   while read -r topic policy; do
     broker kafka-topics --bootstrap-server broker:29092 --create --if-not-exists --topic "$topic" --partitions 3 --replication-factor 1 \
       --config cleanup.policy="$policy" >/dev/null
+    # a topic that existed already (or was created by the broker) keeps its old policy with --if-not-exists: set it
+    broker kafka-configs --bootstrap-server broker:29092 --alter --entity-type topics --entity-name "$topic" \
+      --add-config cleanup.policy="$policy" >/dev/null
   done <<EOT
 insurance.silver.customers compact
 insurance.silver.policies_enriched compact
@@ -86,6 +102,39 @@ EOT
   curl -fs "http://localhost:$P_FLINK/jobs/overview" | python3 -c 'import json,sys; [print(j["state"], j["name"][:90]) for j in json.load(sys.stdin)["jobs"]]'
 }
 
+# Oracle (profile oracle): start it if needed, switch the generator to it, and show that it is ready for the generator and for CDC.
+cmd_oracle() {
+  local running in_use
+  running=$("${DC[@]}" --profile oracle ps -q --status running oracle 2>/dev/null)
+  in_use=$("${DC[@]}" exec -T datagen printenv ORACLE_ENABLED 2>/dev/null </dev/null || true)
+  if [ -z "$running" ] || [ "$in_use" != true ]; then
+    oracle_on
+    say "starting Oracle if needed (first start: the image is about 10 GB) and switching the generator to it"
+    "${DC[@]}" --profile oracle up -d --wait oracle
+    "${DC[@]}" --profile oracle up -d --no-deps datagen
+  fi
+  "${DC[@]}" --profile oracle exec -T oracle bash -c 'sqlplus -s / as sysdba' <<'SQL'
+set heading off feedback off pagesize 0 linesize 200 tab off
+select 'database   ' || log_mode || ', force logging ' || force_logging || ', supplemental logging min ' || supplemental_log_data_min
+       || ' all columns ' || supplemental_log_data_all from v$database;
+select 'archived   ' || count(*) || ' redo log files, the newest ' || to_char(max(completion_time), 'YYYY-MM-DD HH24:MI:SS') from v$archived_log;
+select 'redo       ' || round(value / 1048576) || ' MB written since the start, current log sequence ' || (select sequence# from v$log where status = 'CURRENT') from v$sysstat where name = 'redo size';
+alter session set container = FREEPDB1;
+select 'user       ' || username || ' ' || account_status from dba_users where username in ('CDC', 'CDCDEMO') order by 1;
+select 'table      CDCDEMO.' || table_name || ' ' || to_char(nvl(n, 0)) || ' rows' from (
+  select table_name, to_number(extractvalue(xmltype(dbms_xmlgen.getxml('select count(*) c from CDCDEMO.' || table_name)), '/ROWSET/ROW/C')) n
+  from dba_tables where owner = 'CDCDEMO') order by 1;
+exit
+SQL
+  say "JDBC       jdbc:oracle:thin:@//localhost:$P_ORA/FREEPDB1 (user cdcdemo, password $PW); inside the stack jdbc:oracle:thin:@//oracle:1521/FREEPDB1"
+}
+
+# The settings the compose file gives the generator: unknown names (typos) and values it cannot read.
+cmd_check_env() {
+  # compose prints its own lines (volume, network, container created) on stderr: only the check is of interest
+  ORACLE_ENABLED=${ORACLE_ENABLED:-false} "${DC[@]}" run --rm --no-deps -T datagen check-env </dev/null 2> >(grep -vE '^ *(Volume|Network|Container) ' >&2)
+}
+
 cmd_validate() { "${DC[@]}" exec -T datagen python -m app.cli validate; }
 
 cmd_reset() {
@@ -93,18 +142,21 @@ cmd_reset() {
   say "Other Docker projects are not touched."
   read -r -p "Type yes to continue: " a
   [ "$a" = yes ] || { say aborted; exit 1; }
-  "${DC[@]}" --profile flink --profile stream down -v --remove-orphans
+  "${DC[@]}" "${ALL_PROFILES[@]}" down -v --remove-orphans
 }
 
 cmd_help() {
   cat <<EOT
 bin/demo <command>
-  up [--profile flink] [--profile stream]   start the stack (build, pull, wait is done by compose)
+  up [--profile flink] [--profile stream] [--profile oracle]
+                        start the stack (build, pull, wait is done by compose); oracle also switches the generator to it
   down                  stop, keep data
   status                containers and health
   urls                  addresses and logins
   connector             create the topics and register the Debezium connector
   flink                 start Flink (profile flink) and submit flink-sql/*.sql
+  oracle                start Oracle (profile oracle) if needed, switch the generator to it, show its state
+  check-env             check the generator's settings in docker-compose.yml (unknown names, bad values)
   validate              end-to-end check of the generator (python -m app.cli validate)
   logs [service]        follow logs
   reset                 ask, then delete containers and volumes of this project
@@ -113,6 +165,7 @@ EOT
 
 c=${1:-help}; shift || true
 case $c in
-  up|down|status|logs|urls|connector|flink|validate|reset|help) "cmd_$c" "$@";;
+  up|down|status|logs|urls|connector|flink|oracle|validate|reset|help) "cmd_$c" "$@";;
+  check-env) cmd_check_env "$@";;
   *) cmd_help; exit 2;;
 esac

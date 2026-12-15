@@ -63,11 +63,23 @@ The Flink card is red, or `flink.insurance-pipeline` fails:
 
 ## Apple Silicon and the generator image
 
-All current tags (`2.0.1`, `2.0.0`, `latest` and the old name `CFK-ORA-PG`) are multi-arch: Docker picks the arm64 image on Apple silicon by itself. No `platform:` line is needed.
+All current tags (`2.0.2`, `2.0.1`, `2.0.0`, `latest` and the old name `CFK-ORA-PG`) are multi-arch: Docker picks the arm64 image on Apple silicon by itself. No `platform:` line is needed.
 
 ## Image pulls fail with `toomanyrequests`
 
 Docker Hub allows 100 anonymous pulls per 6 hours per IP. Run `docker login` once.
+
+## `No such image` during the first start
+
+Seen once in a test from scratch, with the Oracle image (9.5 GB) downloading at the same time: `bin/demo up` stopped with
+`Error response from daemon: No such image: confluentinc/cp-enterprise-control-center-next-gen:2.7.1`. Compose had found
+the image at the start and did not download it, and it was removed from the computer before its container was created (by a
+clean-up such as `docker image prune -a` while the demo was stopped). Run `bin/demo up` again: it downloads what is missing and
+starts the rest.
+
+## Oracle
+
+See [Oracle (optional)](oracle.md#when-something-goes-wrong).
 
 ## Flink job is `RESTARTING` right after the first submit
 

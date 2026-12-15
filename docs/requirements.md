@@ -2,12 +2,12 @@
 
 ## Hardware
 
-| | Without Flink | With Flink |
-|---|---|---|
-| Memory that Docker can use | 6 GiB | 8 GiB |
-| Memory the containers really use (measured) | about 4.7 GiB | about 6.2 GiB |
-| CPU cores | 4 | 4, more is better |
-| Free disk space | 8 GiB | 10 GiB |
+| | Without Flink | With Flink | With Flink and Oracle |
+|---|---|---|---|
+| Memory that Docker can use | 6 GiB | 8 GiB | 10 GiB |
+| Memory the containers really use (measured) | about 4.7 GiB | about 6.2 GiB | about 7.9 GiB |
+| CPU cores | 4 | 4, more is better | 4, more is better |
+| Free disk space | 8 GiB | 10 GiB | 22 GiB (the Oracle image alone is 9.5 GB) |
 
 A Mac or PC with 16 GB of memory is comfortable. The numbers were measured on a Mac with Apple Silicon running OrbStack. The first start downloads about 7 GB of images (they stay on disk afterwards), so use a decent connection.
 
