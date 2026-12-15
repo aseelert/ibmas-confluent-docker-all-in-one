@@ -104,9 +104,12 @@ EOT
 
 # Oracle (profile oracle): start it if needed, switch the generator to it, and show that it is ready for the generator and for CDC.
 cmd_oracle() {
-  if [ -z "$("${DC[@]}" --profile oracle ps -q oracle 2>/dev/null)" ] || [ "${ORACLE_ENABLED:-}" != true ]; then
+  local running in_use
+  running=$("${DC[@]}" --profile oracle ps -q --status running oracle 2>/dev/null)
+  in_use=$("${DC[@]}" exec -T datagen printenv ORACLE_ENABLED 2>/dev/null </dev/null || true)
+  if [ -z "$running" ] || [ "$in_use" != true ]; then
     oracle_on
-    say "starting Oracle (first start: the image is about 10 GB) and switching the generator to it"
+    say "starting Oracle if needed (first start: the image is about 10 GB) and switching the generator to it"
     "${DC[@]}" --profile oracle up -d --wait oracle
     "${DC[@]}" --profile oracle up -d --no-deps datagen
   fi
