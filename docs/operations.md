@@ -17,8 +17,8 @@ Volumes: `broker-data`, `pg-data`, `c3-config`, `c3-data`, `datagen-output`. Lis
 ## Re-running
 
 * `bin/demo connector` can run any number of times (it uses `PUT /connectors/<name>/config`).
-* `bin/demo flink` does not submit a second copy when a job is already running. `bin/demo flink --force` cancels the running job and submits it again, which reads the topics from the start (`scan.startup.mode=earliest-offset`).
-* A Flink job keeps its state inside the task manager only. The Flink containers do not resubmit the job when they restart (not tested); run `bin/demo flink` again. The upsert tables converge to the same result because the topics are read from the beginning.
+* `bin/demo flink` does not submit a second copy when a job is already running. `bin/demo flink --force` stops the running job with a savepoint and starts the new job from it. Nothing is read twice, so the violations are not written again. When no savepoint is possible (for example the job state is gone), it reads the topics from the start (`scan.startup.mode=earliest-offset`) and the violations history gets duplicates.
+* A Flink job keeps its state inside the task manager only. The Flink containers do not resubmit the job when they restart (not tested); run `bin/demo flink` again. `bin/demo flink` keeps Flink containers that already run (recreating them would lose the job state); after a change of `docker-compose.yml` or `flink/`, run `docker compose --profile flink up -d --build` yourself. The upsert tables converge to the same result because the topics are read from the beginning.
 
 ## Upgrade versions
 

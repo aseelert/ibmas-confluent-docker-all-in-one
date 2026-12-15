@@ -18,9 +18,10 @@ SELECT `after`.cust_id AS cust_id, `after`.email_address AS email, `after`.marit
 FROM bronze_customers_raw
 WHERE `op` IN ('c', 'u', 'r') AND `after` IS NOT NULL;
 
--- Customers the generator sent directly to Kafka.
+-- Customers the generator sent directly to Kafka. ts is the Kafka record time (not the time Flink reads it),
+-- so a resubmit puts every customer into the same minute again.
 CREATE TEMPORARY VIEW kafka_customers AS
 SELECT CAST(`CustID` AS BIGINT) AS cust_id, `EmailAddress` AS email, `MaritalStatus` AS marital,
        CAST(`DateOfBirth` AS DATE) AS dob, `AnnualIncome` AS income, 'INSERT' AS change_type,
-       UNIX_TIMESTAMP() * 1000 AS ts, LOWER(SPLIT_INDEX(`Locale`, '_', 0)) AS locale
+       UNIX_TIMESTAMP(CAST(`record_time` AS STRING)) * 1000 AS ts, LOWER(SPLIT_INDEX(`Locale`, '_', 0)) AS locale
 FROM bronze_customers_direct;

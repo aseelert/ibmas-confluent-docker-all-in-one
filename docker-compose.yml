@@ -70,6 +70,9 @@ services:
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_CONFLUENT_LICENSE_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_CONFLUENT_BALANCER_TOPIC_REPLICATION_FACTOR: 1
+      # The broker creates the cluster-link metadata topic with replication factor 3 by default and fails every 30 s on one broker.
+      KAFKA_CONFLUENT_CLUSTER_LINK_METADATA_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_CONFLUENT_CLUSTER_LINK_METADATA_TOPIC_MIN_INSYNC_REPLICAS: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_DEFAULT_REPLICATION_FACTOR: 1
@@ -345,6 +348,7 @@ services:
         jobmanager.memory.process.size: 1024m
         execution.checkpointing.interval: 10s
         state.checkpoints.dir: file:///opt/flink/checkpoints
+        state.savepoints.dir: file:///opt/flink/checkpoints/savepoints
         table.exec.source.idle-timeout: 10s
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://localhost:8081/overview >/dev/null"]
@@ -372,6 +376,7 @@ services:
         taskmanager.numberOfTaskSlots: 6
         taskmanager.memory.process.size: 2048m
         state.checkpoints.dir: file:///opt/flink/checkpoints
+        state.savepoints.dir: file:///opt/flink/checkpoints/savepoints
 
   # Optional: Oracle Database Free, ready for the generator (schema CDCDEMO) and for change data capture (ARCHIVELOG, FORCE
   # LOGGING, supplemental logging, user CDC with LogMiner rights), the same setup as in the IBM Data Replication demo.
