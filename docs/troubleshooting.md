@@ -50,7 +50,7 @@ The job state lives inside the task manager and no restart policy resubmits the 
 
 * The job writes at its checkpoints, every 10 seconds. Wait a moment.
 * Check the job: <http://localhost:8082>, tab Exceptions.
-* The sources read from the earliest offset. When a topic was deleted and created again, run `bin/demo flink --force`.
+* The sources read from the earliest offset. When a topic was deleted and created again, cancel the job in the Flink UI (or the REST API) and run `bin/demo flink`: `--force` would resume from the savepoint and its old offsets.
 
 ## The generator says "Flink is not started", or `validate` skips Flink
 

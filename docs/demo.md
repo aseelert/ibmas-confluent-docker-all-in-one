@@ -25,9 +25,13 @@ The same works through the API:
 ```bash
 JOB=$(curl -s -X POST localhost:8087/generate -H 'Content-Type: application/json' \
   -d '{"locale":"en_US","record_count":2000}' | python3 -c 'import json,sys;print(json.load(sys.stdin)["job_id"])')
+# generating takes a moment: wait until the job is completed, then send
+until [ "$(curl -s localhost:8087/status/$JOB | python3 -c 'import json,sys;print(json.load(sys.stdin)["status"])')" = completed ]; do sleep 2; done
 curl -s -X POST localhost:8087/send/postgres/$JOB
 curl -s -X POST localhost:8087/send/kafka/$JOB
 ```
+
+`POST /generate` only queues the job. Sending before it is `completed` answers `400 Job not completed`.
 
 The endpoints, switches and environment variables are documented in the [generator documentation](https://aseelert.github.io/ibmas-datagen-insurance/).
 

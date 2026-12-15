@@ -63,7 +63,13 @@ cmd_connector() {
 }
 
 cmd_flink() {
-  "${DC[@]}" --profile flink up -d --build flink-jobmanager flink-taskmanager
+  # Containers that run already are kept: recreating them would throw away the job state (and the savepoint of a running job).
+  # After a change of docker-compose.yml or flink/, recreate them yourself: docker compose --profile flink up -d --build
+  if [ -n "$("${DC[@]}" --profile flink ps -q --status running flink-jobmanager flink-taskmanager 2>/dev/null)" ]; then
+    "${DC[@]}" --profile flink up -d --no-recreate flink-jobmanager flink-taskmanager
+  else
+    "${DC[@]}" --profile flink up -d --build flink-jobmanager flink-taskmanager
+  fi
   wait_http "http://localhost:$P_FLINK/overview" 120
   # open source Flink does not create topics: create the output topics first, upsert tables compacted
   # the four bronze topics must exist too, or the Flink sources fail until they do (the generator creates the direct ones on its first send)
@@ -89,17 +95,60 @@ EOT
   if [ "$running" != 0 ] && [ "${1:-}" != --force ]; then
     say "$running Flink job(s) already running, not submitting again (use: bin/demo flink --force)"; return 0
   fi
-  # tables and views first (0*), then all INSERTs (1*, 2*) as one statement set = one Flink job
-  if [ "$running" != 0 ]; then   # --force: cancel the running jobs first so there are never two copies
+  # --force: stop the running job with a savepoint and start the new one from it, so no record is read (and no violation written) twice
+  local savepoint=""
+  if [ "$running" != 0 ]; then
     for j in $(curl -fs "http://localhost:$P_FLINK/jobs/overview" | python3 -c 'import json,sys; print(" ".join(j["jid"] for j in json.load(sys.stdin)["jobs"] if j["state"]=="RUNNING"))'); do
-      curl -fs -X PATCH "http://localhost:$P_FLINK/jobs/$j?mode=cancel" >/dev/null; done
+      savepoint=$(flink_stop_with_savepoint "$j") || { say "no savepoint for job $j, cancelling it: the new job reads the topics from the start"; savepoint=""; curl -fs -X PATCH "http://localhost:$P_FLINK/jobs/$j?mode=cancel" >/dev/null; }
+    done
     sleep 3
   fi
-  "${DC[@]}" exec -T flink-jobmanager sh -c '{ cat /sql/0*.sql; echo "EXECUTE STATEMENT SET BEGIN"; cat /sql/[12]*.sql; echo "END;"; } > /tmp/pipeline.sql
-    ./bin/sql-client.sh -f /tmp/pipeline.sql 2>&1 | grep -E "\\[ERROR\\]|Exception|Caused by|Job ID"'
-  say "flink-sql/pipeline files submitted"
+  flink_submit "$savepoint"
+  if [ -n "$savepoint" ] && ! flink_job_running; then
+    say "the job did not start from the savepoint (the SQL changed?): submitting it again from the start of the topics"
+    curl -fs "http://localhost:$P_FLINK/jobs/overview" | python3 -c 'import json,sys; [print(j["jid"]) for j in json.load(sys.stdin)["jobs"] if j["state"] in ("RUNNING","RESTARTING")]' | while read -r j; do
+      curl -fs -X PATCH "http://localhost:$P_FLINK/jobs/$j?mode=cancel" >/dev/null; done
+    sleep 3
+    savepoint=""
+    flink_submit ""
+  fi
+  say "flink-sql/pipeline files submitted${savepoint:+ (resumed from the savepoint)}"
   sleep 5
   curl -fs "http://localhost:$P_FLINK/jobs/overview" | python3 -c 'import json,sys; [print(j["state"], j["name"][:90]) for j in json.load(sys.stdin)["jobs"]]'
+}
+
+# Stops a Flink job and writes a savepoint; prints the savepoint path. Fails when there is no savepoint.
+flink_stop_with_savepoint() {
+  local rid loc i try
+  for try in 1 2 3; do   # a job that has just started can refuse the savepoint for a few seconds
+  rid=$(curl -fs -X POST "http://localhost:$P_FLINK/jobs/$1/stop" -H 'Content-Type: application/json' -d '{"drain": false, "targetDirectory": "file:///opt/flink/checkpoints/savepoints"}' \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin)["request-id"])') || { sleep 10; continue; }
+  for i in $(seq 60); do
+    loc=$(curl -fs "http://localhost:$P_FLINK/jobs/$1/savepoints/$rid" | python3 -c 'import json,sys
+d = json.load(sys.stdin)
+op = d.get("operation") or {}
+done = d["status"]["id"] == "COMPLETED"
+print(("DONE " + op["location"]) if done and "location" in op else ("FAIL" if done else ""))') || break
+    case "$loc" in DONE\ *) echo "${loc#DONE }"; return 0;; FAIL) break;; esac
+    sleep 2
+  done
+  sleep 10
+  done
+  return 1
+}
+
+flink_job_running() {   # the newest job is RUNNING after a short wait
+  sleep 8
+  curl -fs "http://localhost:$P_FLINK/jobs/overview" | python3 -c 'import json,sys
+jobs = sorted(json.load(sys.stdin)["jobs"], key=lambda j: j["start-time"])
+sys.exit(0 if jobs and jobs[-1]["state"] == "RUNNING" else 1)'
+}
+
+# Submits the SQL files as one job. $1 = savepoint path to resume from (optional).
+flink_submit() {
+  # tables and views first (0*), then all INSERTs (1*, 2*) as one statement set = one Flink job
+  "${DC[@]}" exec -T flink-jobmanager sh -c '{ [ -n "$1" ] && echo "SET '"'"'execution.state-recovery.path'"'"' = '"'"'$1'"'"';"; cat /sql/0*.sql; echo "EXECUTE STATEMENT SET BEGIN"; cat /sql/[12]*.sql; echo "END;"; } > /tmp/pipeline.sql
+    ./bin/sql-client.sh -f /tmp/pipeline.sql 2>&1 | grep -E "\\[ERROR\\]|Exception|Caused by|Job ID"' sh "$1"
 }
 
 # Oracle (profile oracle): start it if needed, switch the generator to it, and show that it is ready for the generator and for CDC.

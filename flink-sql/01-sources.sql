@@ -38,7 +38,8 @@ CREATE TABLE bronze_policies_cdc (
 
 -- Customers the generator sends straight to Kafka (Avro). Field names are the generator's.
 CREATE TABLE bronze_customers_direct (
-  `CustID` INT, `EmailAddress` STRING, `MaritalStatus` STRING, `DateOfBirth` STRING, `AnnualIncome` DOUBLE, `Locale` STRING
+  `CustID` INT, `EmailAddress` STRING, `MaritalStatus` STRING, `DateOfBirth` STRING, `AnnualIncome` DOUBLE, `Locale` STRING,
+  `record_time` TIMESTAMP_LTZ(3) METADATA FROM 'timestamp'   -- the time the producer (generator) wrote the record
 ) WITH (
   'connector' = 'kafka', 'topic' = 'insurance.bronze.customers_direct',
   'properties.bootstrap.servers' = 'broker:29092', 'properties.group.id' = 'flink-bronze-customers-direct',
