@@ -1,85 +1,68 @@
-# Quick start
+# Start in 5 steps
 
-## Requirements
+Open a terminal. Every step is one or two commands.
 
-| | Minimum | Comfortable |
-|---|---|---|
-| Docker memory | 6 GiB (default stack) | 10 GiB or more (with Flink) |
-| CPU | 4 | 6 or more |
-| Disk | 8 GiB for images | 15 GiB |
-| Architecture | amd64 or arm64 | |
-
-The default stack used about 4.3 GiB of memory, and about 5.9 GiB with Flink (measured on OrbStack, see [Operations](operations.md#resource-sizing)). Check what your Docker has with `docker info --format '{{.MemTotal}}'`.
-
-## 1. Install a container runtime
-
-=== "OrbStack (macOS)"
-
-    ```bash
-    brew install --cask orbstack
-    ```
-
-    Start OrbStack once. It sets the Docker context `orbstack`, and the `docker` and `docker compose` commands work from then on. OrbStack uses memory only as containers need it, so there is nothing to size.
-
-=== "Docker Desktop"
-
-    Install Docker Desktop and raise Resources, Memory to at least 8 GiB.
-
-=== "Linux"
-
-    Install Docker Engine with the compose plugin. Nothing else is needed.
-
-## 2. Start the stack
+## 1. Get the code
 
 ```bash
 git clone https://github.com/aseelert/ibmas-confluent-docker-all-in-one.git
 cd ibmas-confluent-docker-all-in-one
-cp .env.example .env            # optional, every value has a default
+```
+
+## 2. Create your settings file
+
+```bash
+cp .env.example .env
+```
+
+The `.env` file holds the few settings you may want to change. **Every value has a default, so you can skip this step and the demo still starts.** The ones that matter:
+
+| Setting | Example | Needed? | What it does |
+|---|---|---|---|
+| `STACK_PASSWORD` | `confluent` | optional | the password of the PostgreSQL accounts. Change it before the first start |
+| `PORT_POSTGRES` | `15432` | only if 5432 is taken | the port on your computer |
+| `PORT_*` (others) | `PORT_C3=19021` | only if a port is taken | other ports, see [Services and ports](services.md) |
+| `DATAGEN_TAG` | `2.0.0` | optional | the version of the data generator image |
+| `BROKER_HEAP`, `CONNECT_HEAP` | `768m` | optional | lower them if your computer is short on memory |
+
+The data generator needs no extra settings. Its connection to PostgreSQL, Kafka and Schema Registry is already filled in inside `docker-compose.yml`, because it knows the names of the other containers. If you use the generator on its own somewhere else, it needs its own settings; see its [documentation](https://aseelert.github.io/ibmas-datagen-insurance/).
+
+## 3. Start the stack
+
+```bash
 bin/demo up
 ```
 
-The first start builds the Connect image (it downloads the two connector plugins) and pulls the images (about 7 GB on disk including Flink; the Connect image shares layers with the Confluent base image). After that, a start takes about two minutes. Compose waits for each service to be healthy before it starts the next.
+The first start downloads images and builds the Connect image, which takes a few minutes. Later starts take about one to two minutes. Add `--profile flink` for the Flink part: `bin/demo up --profile flink`.
 
-Register the Debezium connector and its topics:
+## 4. Wait, then check the status
+
+```bash
+bin/demo status
+```
+
+Wait until the services say `healthy` (or `Up`). The slowest ones are Kafka Connect and Control Center. If the stack is not ready, run the command again after a minute. Then register the connector that copies database changes into Kafka:
 
 ```bash
 bin/demo connector
 ```
 
-## 3. Open the UIs
+For Flink, run `bin/demo flink` as well. It builds and starts Flink and submits the SQL.
 
-| What | URL |
-|---|---|
-| Control Center | <http://localhost:9021> |
-| Insurance generator (UI and API) | <http://localhost:8087> |
-| Schema Registry | <http://localhost:8081/subjects> |
-| Kafka Connect REST | <http://localhost:8083/connectors> |
-| Flink web UI (profile `flink`) | <http://localhost:8082> |
-| PostgreSQL | `localhost:5432`, database `insurance`, user `postgres`, password `confluent` |
+## 5. Open the web pages
 
-Every password in this demo is `confluent`. It is a lab convention, not a secret. Do not expose these ports beyond your laptop.
+`bin/demo urls` prints this table for you.
 
-## 4. Generate data
+| What | URL | What it is for |
+|---|---|---|
+| Insurance generator | <http://localhost:8087> | create fake customers and send them |
+| Kafbat UI | <http://localhost:8080> | look into topics, messages and schemas (read only) |
+| Control Center | <http://localhost:9021> | the Confluent web console |
+| Flink | <http://localhost:8082> | running Flink jobs (only with Flink) |
+| Schema Registry | <http://localhost:8081/subjects> | the stored data formats |
+| Kafka Connect | <http://localhost:8083/connectors> | the registered connectors |
+| PostgreSQL | `localhost:5432` | user `postgres`, password `confluent`, database `insurance` |
 
-Open <http://localhost:8087>, choose a size on the Demo page, switch PostgreSQL and Kafka on, and press the button. [The walkthrough](demo.md) shows what to look at.
+There are no logins on the web pages. All passwords are `confluent`: this is a lab, not a secret. Do not open these ports to other computers.
 
-## 5. Add Flink
-
-```bash
-bin/demo flink
-```
-
-This builds the Flink image, starts the job manager and task manager, creates the silver and gold topics and submits the SQL in `flink-sql/` as one job.
-
-## 6. Check everything
-
-```bash
-bin/demo validate
-```
-
-Stop or remove it again:
-
-```bash
-bin/demo down      # stop, keep the data
-bin/demo reset     # asks, then deletes the containers and volumes of this project only
-```
+Continue with [Check that it works](verify.md).

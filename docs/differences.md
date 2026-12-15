@@ -17,7 +17,7 @@ The [OpenShift variant](https://github.com/aseelert/ibmas-confluent-openshift) (
 | Generator | 2 replicas, CronJob every minute that loops every 10 s | one container, optional `stream` profile that loops every 10 s |
 | Generator image | `docker.io/aseelert/insurance-data-generator` | same image, pulled from Docker Hub |
 | Control Center | 2.7.1 with CFK | 2.7.1 with Prometheus and Alertmanager containers |
-| Kafka UI | Kafbat UI | not included (use Control Center) |
+| Kafka UI | Kafbat UI | Kafbat UI, read only, on port 8080 |
 | Lifecycle tool | `cfctl`, Helm | `bin/demo`, compose |
 
 What stays the same: the Confluent Platform and connector versions, the topic names (`insurance.bronze.*`, `insurance.silver.*`, `insurance.gold.*`), the four data quality rules, the PostgreSQL schema, the Debezium connector settings (publication `dbz_insurance`, slot `debezium_insurance`, topic router) and the Avro subjects.

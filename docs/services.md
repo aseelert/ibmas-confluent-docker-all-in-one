@@ -14,12 +14,13 @@ The compose project is called `confluent-demo`. All containers share one network
 | 9093 | Alertmanager | `PORT_ALERTMANAGER` | |
 | 5432 | PostgreSQL | `PORT_POSTGRES` | a local PostgreSQL on 5432 is the most common conflict |
 | 8087 | Insurance generator | `PORT_DATAGEN` | |
+| 8080 | Kafbat UI | `PORT_KAFKA_UI` | read-only topics, messages, schemas, Connect |
 | 8082 | Flink web UI and REST | `PORT_FLINK` | profile `flink`; 8082 on the host, 8081 inside |
 
 Before the first start check that they are free:
 
 ```bash
-lsof -iTCP -sTCP:LISTEN -P | grep -E ':(9092|8081|8083|9021|9090|9093|5432|8087|8082)\b'
+lsof -iTCP -sTCP:LISTEN -P | grep -E ':(8080|9092|8081|8083|9021|9090|9093|5432|8087|8082)\b'
 ```
 
 If one is taken, set another value in `.env` (for example `PORT_POSTGRES=15432`). Containers keep using the internal ports, so only your own clients change.
@@ -33,6 +34,7 @@ If one is taken, set another value in `.env` (for example `PORT_POSTGRES=15432`)
 | `connect` | Connect worker with Debezium and Datagen plugins | broker, Schema Registry | `CONNECT_HEAP` (1g) |
 | `c3-config-init` | one-shot, copies the Prometheus and Alertmanager files into a volume | | |
 | `prometheus`, `alertmanager` | metrics store and alerting that Control Center next gen uses | | |
+| `kafka-ui` | Kafbat UI, read only, configured for the broker, Schema Registry and Connect | broker, Schema Registry, Connect | `-Xmx384m` |
 | `control-center` | web UI | broker, Schema Registry, Connect | |
 | `postgres` | `wal_level=logical`, volume `pg-data` | | |
 | `datagen-init` | one-shot `init-db`: roles `datagen` and `debezium`, database `insurance`, tables, publication `dbz_insurance` | postgres | |
@@ -62,6 +64,7 @@ All tags can be changed in `.env`. Every tag below was checked against Docker Hu
 | Datagen connector | 0.7.4 | from Confluent Hub, at image build time |
 | `postgres` | 18 | OpenShift variant: `quay.io/sclorg/postgresql-18-c9s` |
 | Apache Flink | 2.3.1 (`flink:2.3.1-scala_2.12-java17`) | the Kafka connector jar `5.1.0-2.3` and `flink-sql-avro-confluent-registry` 2.3.1 are added from Maven Central |
+| `ghcr.io/kafbat/kafka-ui` | v1.5.1 | latest release, amd64 and arm64 |
 | `aseelert/insurance-data-generator` | 2.0.0 | amd64 and arm64 |
 
 The older generator tag `CFK-ORA-PG` is amd64 only. If you use it on Apple Silicon, add `platform: linux/amd64` to the three generator services.

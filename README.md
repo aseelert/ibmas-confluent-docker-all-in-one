@@ -2,7 +2,7 @@
 
 Confluent Platform on your laptop with Docker Compose: KRaft broker, Schema Registry, Kafka Connect with Debezium and Datagen, Control Center, PostgreSQL 18, optional Flink SQL, and an insurance test data generator. It works on OrbStack, Docker Desktop and Linux. It is the Docker twin of [ibmas-confluent-openshift](https://github.com/aseelert/ibmas-confluent-openshift), based on [confluentinc/cp-all-in-one](https://github.com/confluentinc/cp-all-in-one).
 
-Documentation: <https://aseelert.github.io/ibmas-confluent-docker-all-in-one/>
+Documentation, with a step by step guide and screenshots: <https://aseelert.github.io/ibmas-confluent-docker-all-in-one/>
 
 ## Quick start
 
@@ -12,7 +12,7 @@ bin/demo up                    # add --profile flink for Flink SQL
 bin/demo connector             # topics and the Debezium connector
 ```
 
-Then open the generator at <http://localhost:8087> and Control Center at <http://localhost:9021>. `bin/demo flink` starts the silver and gold pipeline, `bin/demo validate` checks everything end to end. Memory: about 4.3 GiB, about 5.9 GiB with Flink. All passwords are `confluent`.
+Then open the generator at <http://localhost:8087>, Kafbat UI at <http://localhost:8080> and Control Center at <http://localhost:9021>. `bin/demo flink` starts the silver and gold pipeline, `bin/demo validate` checks everything end to end. Memory: about 4.7 GiB, about 6.2 GiB with Flink. All passwords are `confluent`.
 
 ## Related repositories
 

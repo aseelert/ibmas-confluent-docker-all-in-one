@@ -1,37 +1,35 @@
 # Confluent Platform on Docker
 
-A small, complete Confluent Platform on your laptop with Docker Compose: one KRaft broker, Schema Registry, Kafka Connect with Debezium and Datagen, Control Center, PostgreSQL 18, optional Flink SQL, and the insurance test data generator. It runs on OrbStack (macOS), Docker Desktop and plain Docker on Linux.
+This repository gives you a small Confluent Platform on your own computer. You start it with one command, and it runs as a handful of Docker containers. It contains Kafka (the message broker), a place to store data formats (Schema Registry), Kafka Connect with Debezium (which copies database changes into Kafka), and web pages to look at everything. A test data generator fills a PostgreSQL database with fake insurance customers, and the stack follows those customers through Kafka. Flink SQL is optional and cleans the data and builds summaries. Nothing here is meant for production; it is a place to learn and to demo.
 
-It is the Docker twin of the [OpenShift variant](https://github.com/aseelert/ibmas-confluent-openshift): same story, same topic names, same data model, but one container per service and no Kubernetes. The compose file is based on [confluentinc/cp-all-in-one](https://github.com/confluentinc/cp-all-in-one).
+You do not need to know Confluent or Docker well. The next pages take you from nothing to a running demo, step by step.
 
-## What you get
-
-| Service | Version | Image | Started by default |
-|---|---|---|---|
-| Kafka broker, KRaft, one node | Confluent Platform 8.4.1 | `confluentinc/cp-server` | yes |
-| Schema Registry | 8.4.1 | `confluentinc/cp-schema-registry` | yes |
-| Kafka Connect | 8.4.1 | built from `confluentinc/cp-server-connect` | yes |
-| Debezium PostgreSQL connector | 3.2.6-4 | installed into the Connect image | yes |
-| Datagen connector | 0.7.4 | installed into the Connect image | yes |
-| Control Center (next gen), Prometheus, Alertmanager | 2.7.1 | `confluentinc/cp-enterprise-*` | yes |
-| PostgreSQL | 18, `wal_level=logical` | `postgres:18` | yes |
-| Insurance data generator | 2.0.0 | `aseelert/insurance-data-generator` | yes |
-| Apache Flink (job manager, task manager, SQL client) | 2.3.1 | built from `flink` | profile `flink` |
-| Continuous generator loop | | same image as the generator | profile `stream` |
-
-## Architecture
+## The flow in one picture
 
 ```mermaid
 flowchart LR
-  G[Insurance generator<br/>UI and API :8087] -->|INSERT / UPDATE| PG[(PostgreSQL 18<br/>wal_level=logical)]
-  G -->|Avro| K
-  PG -->|WAL, pgoutput| D[Debezium<br/>in Kafka Connect]
-  D -->|Avro + Schema Registry| K[(Kafka broker<br/>insurance.bronze.*)]
-  K --> F[Flink SQL<br/>profile flink]
-  F --> S[insurance.silver.*]
-  F --> A[insurance.gold.*]
-  K --- C3[Control Center :9021]
+  classDef src fill:#e5e7eb,stroke:#6b7280,color:#111827
+  classDef kafka fill:#d9a066,stroke:#8a5a2b,color:#1f1306
+  classDef flink fill:#6047ff,stroke:#3b2bb3,color:#ffffff
+  classDef res fill:#e6c14f,stroke:#9a7b12,color:#2a2005
+  G[Data generator<br/>fake customers]:::src -->|rows| PG[(PostgreSQL)]:::src
+  PG -->|Debezium copies changes| K[Kafka topics<br/>bronze]:::kafka
+  G -->|direct send| K
+  K -->|Flink SQL<br/>optional| S[Clean data<br/>silver]:::flink
+  S --> GO[Summaries<br/>gold]:::res
 ```
+
+Bronze means the data as it arrives, silver means checked and cleaned, gold means ready-made summaries. [Data lineage](lineage.md) explains this in detail.
+
+## Your path through this site
+
+1. [What you need](requirements.md): the computer and software to bring.
+2. [Start in 5 steps](quickstart.md): get the demo running.
+3. [Check that it works](verify.md): what to open and what you should see, with screenshots.
+4. [Stop and clean up](cleanup.md).
+5. [Troubleshooting](troubleshooting.md) if something goes wrong.
+
+After that, the deeper pages: [services and ports](services.md), [walkthrough](demo.md), [data lineage](lineage.md), [data model](data-model.md), [operations](operations.md), [differences to the OpenShift variant](differences.md) and [credits](credits.md).
 
 ## Related repositories
 
@@ -45,9 +43,4 @@ flowchart LR
 !!! note "Where the data comes from"
     All data in this stack is produced by the insurance data generator image from Docker Hub. This repository contains no application source and no Dockerfile for it. To change the generator or build your own image, use the generator repository.
 
-## Where to go next
-
-* [Quick start](quickstart.md): install OrbStack, run three commands, open the UIs.
-* [Services and ports](services.md): every container, host port and tunable.
-* [Walkthrough](demo.md): generate customers, follow them through PostgreSQL, Debezium, Kafka and Flink.
-* [Differences to the OpenShift variant](differences.md): what is not the same, and why.
+This compose file is based on [confluentinc/cp-all-in-one](https://github.com/confluentinc/cp-all-in-one).

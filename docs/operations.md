@@ -38,16 +38,17 @@ Measured with `docker stats --no-stream` on OrbStack (macOS, Apple Silicon, 15.7
 | connect (heap 1g) | 1.5 GiB |
 | control-center | 0.75 GiB |
 | schema-registry (heap 256m) | 0.45 GiB |
+| kafka-ui | 0.4 GiB |
 | prometheus, alertmanager | 0.1 GiB |
 | postgres | 0.05 GiB |
 | datagen | 0.1 GiB |
-| **default stack** | **about 4.3 GiB** |
-| flink job manager and task manager | 0.5 and 0.9 to 1.0 GiB |
-| **with profile flink** | **about 5.9 GiB** |
+| **default stack** | **about 4.7 GiB** |
+| flink job manager and task manager | 0.6 and 0.9 GiB |
+| **with profile flink** | **about 6.2 GiB** |
 
 Plan for 6 GiB without Flink and 8 GiB with it on Docker Desktop, where the VM size is fixed. To save memory:
 
-* Stop Control Center, Prometheus and Alertmanager when you do not need the UI: `docker compose stop control-center prometheus alertmanager` (about 0.9 GiB).
+* Stop Control Center, Prometheus and Alertmanager when you do not need the UI: `docker compose stop control-center prometheus alertmanager` (about 1.3 GiB with kafka-ui).
 * Lower `CONNECT_HEAP` to `512m` and `BROKER_HEAP` to `768m` in `.env`. This is enough for a few thousand customers; a long running stream may need more.
 * Do not start the `flink` and `stream` profiles.
 
