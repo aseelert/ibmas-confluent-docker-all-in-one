@@ -22,6 +22,12 @@ Go through the pages in this order. Each part says where to click and what you s
 
 *What it proves: new rows in PostgreSQL turn into change events in Kafka within seconds.*
 
+**Analytics.** Click Analytics to see what the silver topic holds: correct customers, age, income and marital status, built from the Flink output.
+
+![Analytics page with charts built from the silver topic](assets/screenshots/generator-analytics.png)
+
+*What it proves: Flink wrote the silver topic, and the generator can read it.*
+
 **Validate pipeline.** Switch to Expert at the top, open Validate pipeline and press **Run validation**. Or run it in the terminal with `bin/demo validate`. A healthy run looks like this (shortened):
 
 ```text
@@ -34,6 +40,8 @@ PASS  reconcile.cdc.customers     PostgreSQL 2000 rows, CDC topic insurance.bron
 SKIP  flink                       No Flink address is set (CMF_URL)
 {"pass": 33, "warn": 0, "fail": 0, "skip": 2}
 ```
+
+![Validate pipeline page after a run, passed in part](assets/screenshots/generator-validate.png)
 
 *What it proves: from the database to the topics, the numbers match. The `SKIP` for Flink is expected on Docker.*
 
