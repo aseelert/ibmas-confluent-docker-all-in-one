@@ -40,3 +40,10 @@ The data for this stack is generated with that image. There is no application so
 ## Credits
 
 Compose file based on cp-all-in-one by Confluent, which has no licence file, so no text of it is copied. Not affiliated with Confluent. See the [credits](https://aseelert.github.io/ibmas-confluent-docker-all-in-one/credits/) page.
+
+## License
+
+The files of this repository are under the [Apache License 2.0](LICENSE). The images it starts keep their own licenses:
+Confluent Platform (broker, Schema Registry, Connect, Control Center) is under Confluent's licenses (enterprise features need
+a Confluent license after the trial period), Oracle Database Free under Oracle's Free Use Terms, Debezium, Apache Flink,
+Kafbat UI and PostgreSQL under their open source licenses.
