@@ -8,7 +8,7 @@ Oracle is **off by default**. Nothing changes for you until you switch it on.
 
 | Part | Setting | Why |
 |---|---|---|
-| Image | `container-registry.oracle.com/database/free:23.26.3.0` (Oracle Database 23ai Free) | free to use, amd64 and arm64, no login needed for the download |
+| Image | `container-registry.oracle.com/database/free:23.26.3.0` (Oracle AI Database 26ai Free, release 23.26.3) | free to use, amd64 and arm64, no login needed for the download |
 | Databases | `FREE` (container database), `FREEPDB1` (the database you connect to) | the standard layout of the image |
 | Character set | `AL32UTF8` | German umlauts are stored correctly |
 | Archive log mode | `ARCHIVELOG`, `FORCE LOGGING` | CDC tools need all changes in the archived redo logs |
@@ -25,9 +25,9 @@ The script `oracle/init/01-cdc-ready.sh` does the preparation. The image runs it
 
 | | |
 |---|---|
-| Memory | about 2 to 3 GB more for Docker (so 10 to 11 GB in total with Flink) |
+| Memory | Oracle uses about 2 GiB (measured). With Flink and Oracle all containers together use about 7.9 GiB, so give Docker 10 GiB |
 | Disk | about 10 GB for the image, plus 2 to 5 GB for data and archived logs |
-| Time | the first download takes a few minutes; the database itself is ready in under a minute |
+| Time | the first download takes a few minutes; the database itself is ready in under a minute (measured: healthy after about 50 s) |
 
 ## Switch it on
 
@@ -63,18 +63,25 @@ On a new volume these are the lines to look for (shortened):
 ```text
 oracle-1  | Starting Oracle Net Listener.
 oracle-1  | Oracle Net Listener started.
-oracle-1  | Starting Oracle Database instance FREE.
-oracle-1  | Oracle Database instance FREE started.
+oracle-1  | Starting Oracle AI Database instance FREE.
+oracle-1  | Oracle AI Database instance FREE started.
 oracle-1  | The Oracle base remains unchanged with value /opt/oracle
+oracle-1  | ...                                       (the image sets the passwords: "User altered.")
 oracle-1  | #########################
 oracle-1  | DATABASE IS READY TO USE!
 oracle-1  | #########################
+oracle-1  | Executing user defined scripts
 oracle-1  | /opt/oracle/scripts/base/runUserScripts.sh: running /opt/oracle/scripts/startup/01-cdc-ready.sh
 oracle-1  | demo-oracle: log_mode=ARCHIVELOG force_logging=YES supplemental_min=YES supplemental_all=YES
 oracle-1  | demo-oracle: ready (CDC and CDCDEMO in FREEPDB1, supplemental logging on)
+oracle-1  | DONE: Executing user defined scripts
+oracle-1  | The following output is now a tail of the alert.log:
+oracle-1  | SUPLOG: New supplemental logging attributes at scn = 2955438: 0x38 (MSL, ASL)
+oracle-1  | Completed: alter database add supplemental log data (all) columns
 ```
 
-The last line is the one that counts. `docker compose ps oracle` then says `healthy`.
+The `demo-oracle: ready` line is the one that counts. `docker compose ps oracle` then says `healthy`. On a later start the
+database is already set up, and the script finds nothing to change.
 
 ## Check it
 
@@ -82,21 +89,46 @@ The last line is the one that counts. `docker compose ps oracle` then says `heal
 bin/demo oracle
 ```
 
+This is the output of a test run from an empty volume, after 2,100 English and 1,100 German customers:
+
 ```text
 database   ARCHIVELOG, force logging YES, supplemental logging min YES all columns YES
-archived   4 redo log files, the newest 2026-12-15 11:02:41
+archived   3 redo log files, the newest 2026-12-15 10:54:08
+redo       5 MB written since the start, current log sequence 4
 user       CDC OPEN
 user       CDCDEMO OPEN
-table      CDCDEMO.IBMAS_CUSTOMERS_DE 1000 rows
-table      CDCDEMO.IBMAS_CUSTOMERS_EN 2000 rows
-table      CDCDEMO.IBMAS_POLICIES_DE 1000 rows
-table      CDCDEMO.IBMAS_POLICIES_EN 2000 rows
+table      CDCDEMO.IBMAS_CUSTOMERS_DE 1100 rows
+table      CDCDEMO.IBMAS_CUSTOMERS_EN 2100 rows
+table      CDCDEMO.IBMAS_POLICIES_DE 1100 rows
+table      CDCDEMO.IBMAS_POLICIES_EN 2100 rows
 JDBC       jdbc:oracle:thin:@//localhost:1521/FREEPDB1 (user cdcdemo, password confluent); inside the stack jdbc:oracle:thin:@//oracle:1521/FREEPDB1
 ```
 
-The tables only appear after the generator sent data to Oracle for the first time. *archived* grows while data is written: those are the redo logs a CDC tool reads.
+The tables only appear after the generator sent data to Oracle for the first time. *redo* grows with every write, and when a
+redo log is full Oracle archives it (*archived*): those are the files a CDC tool reads.
 
-In the generator (<http://localhost:8087>, Connections) the Oracle card is green.
+In the generator (<http://localhost:8087>, Connections) the Oracle card is green and the status says **6 ready**:
+
+![Connections page with 6 ready: PostgreSQL, Kafka, Oracle, Debezium, Schema Registry and Flink SQL; the Oracle card says Schema CDCDEMO with all 4 tables](assets/screenshots/generator-connections-oracle.png)
+
+### See the changes in the redo log
+
+To be sure that a CDC tool will see the changes, read them back with LogMiner, the way IBM Data Replication and Debezium do:
+
+```bash
+docker compose exec -T oracle sqlplus -s / as sysdba < oracle/logminer-check.sql
+```
+
+```text
+logminer   INSERT CDCDEMO.IBMAS_CUSTOMERS_DE  1100
+logminer   INSERT CDCDEMO.IBMAS_CUSTOMERS_EN  2100
+logminer   INSERT CDCDEMO.IBMAS_POLICIES_DE  1100
+logminer   INSERT CDCDEMO.IBMAS_POLICIES_EN  2100
+example    insert into "CDCDEMO"."IBMAS_CUSTOMERS_EN"("CUST_ID","FIRST_NAME","LAST_NAME","GENDER","DATE_OF_BIRTH", ...
+```
+
+Every row the generator wrote is in the redo log, with all its columns. The script switches the log once (so the current one is
+archived) and changes nothing else.
 
 ## Write English or German data
 
@@ -111,12 +143,12 @@ In the generator, open Demo, choose the language, switch Oracle on in the target
 
 ```bash
 JOB=$(curl -s -X POST localhost:8087/generate -H 'Content-Type: application/json' \
-  -d '{"num_customers": 1000, "locale": "de"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["job_id"])')
+  -d '{"record_count": 1000, "locale": "de"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["job_id"])')
 until curl -s localhost:8087/status/$JOB | grep -q '"completed"'; do sleep 1; done
 curl -s -X POST localhost:8087/send/oracle/$JOB
 ```
 
-Use `"locale": "en_US"` for English data. The live stream (Live stream page or profile `stream`) also writes every round to Oracle while it is switched on.
+Use `"locale": "en_US"` for English data. The live stream (Live stream page or profile `stream`) writes every round to Oracle as well: `bin/demo` sets `STREAM_SINKS=postgres,kafka,oracle` when Oracle is in use, unless `.env` sets `STREAM_SINKS` itself.
 
 ## Connect with your own tools
 

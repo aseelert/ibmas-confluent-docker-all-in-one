@@ -18,9 +18,13 @@ wait_http() { # wait_http <url> <seconds>
   say "timeout waiting for $1" >&2; return 1
 }
 
+# Oracle in use: the generator writes to it, the live stream too (unless .env says otherwise)
+oracle_on() { export ORACLE_ENABLED=${ORACLE_ENABLED:-true} STREAM_SINKS=${STREAM_SINKS:-postgres,kafka,oracle}; }
+
 cmd_up() {
   # --profile oracle also switches the generator to Oracle (ORACLE_ENABLED=true), unless .env says otherwise
-  case " $* " in *" oracle "*|*"--profile=oracle"*) export ORACLE_ENABLED=${ORACLE_ENABLED:-true};; esac
+  case " $* " in *" oracle "*|*"--profile=oracle"*) oracle_on;; esac
+  case ",${COMPOSE_PROFILES:-}," in *,oracle,*) oracle_on;; esac
   "${DC[@]}" "${@}" up -d --build; say; cmd_urls
 }
 cmd_down() { "${DC[@]}" "${ALL_PROFILES[@]}" down; }
@@ -101,16 +105,17 @@ EOT
 # Oracle (profile oracle): start it if needed, switch the generator to it, and show that it is ready for the generator and for CDC.
 cmd_oracle() {
   if [ -z "$("${DC[@]}" --profile oracle ps -q oracle 2>/dev/null)" ] || [ "${ORACLE_ENABLED:-}" != true ]; then
-    export ORACLE_ENABLED=${ORACLE_ENABLED:-true}
+    oracle_on
     say "starting Oracle (first start: the image is about 10 GB) and switching the generator to it"
     "${DC[@]}" --profile oracle up -d --wait oracle
     "${DC[@]}" --profile oracle up -d --no-deps datagen
   fi
-  "${DC[@]}" --profile oracle exec -T oracle bash -c 'sqlplus -s / as sysdba' <<'SQL' </dev/null
-set heading off feedback off pagesize 0 linesize 200
+  "${DC[@]}" --profile oracle exec -T oracle bash -c 'sqlplus -s / as sysdba' <<'SQL'
+set heading off feedback off pagesize 0 linesize 200 tab off
 select 'database   ' || log_mode || ', force logging ' || force_logging || ', supplemental logging min ' || supplemental_log_data_min
        || ' all columns ' || supplemental_log_data_all from v$database;
 select 'archived   ' || count(*) || ' redo log files, the newest ' || to_char(max(completion_time), 'YYYY-MM-DD HH24:MI:SS') from v$archived_log;
+select 'redo       ' || round(value / 1048576) || ' MB written since the start, current log sequence ' || (select sequence# from v$log where status = 'CURRENT') from v$sysstat where name = 'redo size';
 alter session set container = FREEPDB1;
 select 'user       ' || username || ' ' || account_status from dba_users where username in ('CDC', 'CDCDEMO') order by 1;
 select 'table      CDCDEMO.' || table_name || ' ' || to_char(nvl(n, 0)) || ' rows' from (
@@ -123,7 +128,8 @@ SQL
 
 # The settings the compose file gives the generator: unknown names (typos) and values it cannot read.
 cmd_check_env() {
-  ORACLE_ENABLED=${ORACLE_ENABLED:-false} "${DC[@]}" run --rm --no-deps -T datagen check-env </dev/null
+  # compose prints its own lines (volume, network, container created) on stderr: only the check is of interest
+  ORACLE_ENABLED=${ORACLE_ENABLED:-false} "${DC[@]}" run --rm --no-deps -T datagen check-env </dev/null 2> >(grep -vE '^ *(Volume|Network|Container) ' >&2)
 }
 
 cmd_validate() { "${DC[@]}" exec -T datagen python -m app.cli validate; }

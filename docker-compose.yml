@@ -44,7 +44,7 @@ x-datagen-env: &datagen-env
   ORACLE_POLICIES_TABLE: ibmas_policies
   OUTPUT_DIR: /app/output
   # Continuous stream
-  STREAM_SINKS: postgres,kafka
+  STREAM_SINKS: ${STREAM_SINKS:-postgres,kafka}         # bin/demo adds oracle with the profile oracle
   STREAM_CUSTOMERS: ${STREAM_CUSTOMERS:-5}
   STREAM_UPDATES: ${STREAM_UPDATES:-3}
   STREAM_INTERVAL_SECONDS: ${STREAM_INTERVAL_SECONDS:-10}

@@ -69,4 +69,4 @@ All tags can be changed in `.env`. Every tag below was checked against Docker Hu
 | Apache Flink | 2.3.1 (`flink:2.3.1-scala_2.12-java17`) | the Kafka connector jar `5.1.0-2.3` and `flink-sql-avro-confluent-registry` 2.3.1 are added from Maven Central |
 | `ghcr.io/kafbat/kafka-ui` | v1.5.1 | latest release, amd64 and arm64 |
 | `aseelert/insurance-data-generator` | 2.0.2 | amd64 and arm64 |
-| `container-registry.oracle.com/database/free` | 23.26.3.0 | Oracle Database 23ai Free, amd64 and arm64, profile `oracle` |
+| `container-registry.oracle.com/database/free` | 23.26.3.0 | Oracle AI Database 26ai Free (release 23.26.3), amd64 and arm64, profile `oracle` |

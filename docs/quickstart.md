@@ -35,7 +35,7 @@ bin/demo check-env
 ```
 
 ```text
-OK    36 known settings set in the environment
+OK    39 known settings set in the environment
 OK    no unknown settings, every value is valid
 ```
 
