@@ -32,6 +32,16 @@ x-datagen-env: &datagen-env
   # (CMF) here, so CMF_URL stays empty. Without the flink profile the generator shows Flink as "not in this setup".
   CMF_URL: ""
   FLINK_REST_URL: http://flink-jobmanager:8081
+  # Oracle (profile oracle). Off by default; `bin/demo up --profile oracle` switches it on, or ORACLE_ENABLED=true in .env.
+  # Logs in as SYSTEM and writes into schema CDCDEMO, as in the IBM Data Replication demo. JDBC: jdbc:oracle:thin:@//oracle:1521/FREEPDB1
+  ORACLE_ENABLED: ${ORACLE_ENABLED:-false}
+  ORACLE_CONNECTION_STRING: oracle:1521/FREEPDB1
+  ORACLE_USERNAME: SYSTEM
+  ORACLE_PASSWORD: ${STACK_PASSWORD:-confluent}
+  ORACLE_SCHEMA: cdcdemo
+  ORACLE_SCHEMA_PASSWORD: ${STACK_PASSWORD:-confluent}
+  ORACLE_CUSTOMERS_TABLE: ibmas_customers
+  ORACLE_POLICIES_TABLE: ibmas_policies
   OUTPUT_DIR: /app/output
   # Continuous stream
   STREAM_SINKS: postgres,kafka
@@ -275,7 +285,7 @@ services:
 
   # One-shot: creates roles, database insurance, tables, and the publication dbz_insurance (idempotent).
   datagen-init:
-    image: docker.io/aseelert/insurance-data-generator:${DATAGEN_TAG:-2.0.1}
+    image: docker.io/aseelert/insurance-data-generator:${DATAGEN_TAG:-2.0.2}
     command: ["init-db"]
     depends_on:
       postgres:
@@ -284,7 +294,7 @@ services:
     restart: "no"
 
   datagen:
-    image: docker.io/aseelert/insurance-data-generator:${DATAGEN_TAG:-2.0.1}
+    image: docker.io/aseelert/insurance-data-generator:${DATAGEN_TAG:-2.0.2}
     hostname: datagen
     depends_on:
       datagen-init:
@@ -293,6 +303,9 @@ services:
         condition: service_healthy
       schema-registry:
         condition: service_healthy
+      oracle:                       # only with the profile oracle: then the generator waits until Oracle is set up
+        condition: service_healthy
+        required: false
     ports:
       - "${PORT_DATAGEN:-8087}:8087"
     volumes:
@@ -302,7 +315,7 @@ services:
   # Optional: new customers and updates every STREAM_INTERVAL_SECONDS, like the CronJob of the OpenShift variant.
   datagen-stream:
     profiles: ["stream"]
-    image: docker.io/aseelert/insurance-data-generator:${DATAGEN_TAG:-2.0.1}
+    image: docker.io/aseelert/insurance-data-generator:${DATAGEN_TAG:-2.0.2}
     command: ["stream", "--interval", "${STREAM_INTERVAL_SECONDS:-10}", "--duration", "31536000"]
     healthcheck:
       disable: true     # the image checks port 8087, which this process does not open
@@ -325,12 +338,13 @@ services:
       - "${PORT_FLINK:-8082}:8081"
     volumes:
       - ./flink-sql:/sql:ro
+      - flink-checkpoints:/opt/flink/checkpoints     # shared with the TaskManager, so old checkpoints are really deleted
     environment:
       FLINK_PROPERTIES: |
         jobmanager.rpc.address: flink-jobmanager
         jobmanager.memory.process.size: 1024m
         execution.checkpointing.interval: 10s
-        state.checkpoints.dir: file:///tmp/flink-checkpoints
+        state.checkpoints.dir: file:///opt/flink/checkpoints
         table.exec.source.idle-timeout: 10s
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://localhost:8081/overview >/dev/null"]
@@ -350,12 +364,39 @@ services:
     depends_on:
       flink-jobmanager:
         condition: service_healthy
+    volumes:
+      - flink-checkpoints:/opt/flink/checkpoints
     environment:
       FLINK_PROPERTIES: |
         jobmanager.rpc.address: flink-jobmanager
         taskmanager.numberOfTaskSlots: 6
         taskmanager.memory.process.size: 2048m
-        state.checkpoints.dir: file:///tmp/flink-checkpoints
+        state.checkpoints.dir: file:///opt/flink/checkpoints
+
+  # Optional: Oracle Database Free, ready for the generator (schema CDCDEMO) and for change data capture (ARCHIVELOG, FORCE
+  # LOGGING, supplemental logging, user CDC with LogMiner rights), the same setup as in the IBM Data Replication demo.
+  # Start with: bin/demo up --profile oracle   (about 10 GB image, 2 to 3 GB memory). oracle/init/ runs at every start.
+  oracle:
+    profiles: ["oracle"]
+    image: container-registry.oracle.com/database/free:${ORACLE_VERSION:-23.26.3.0}
+    hostname: oracle
+    ports:
+      - "${PORT_ORACLE:-1521}:1521"
+    environment:
+      ORACLE_PWD: ${STACK_PASSWORD:-confluent}
+      ORACLE_CHARACTERSET: AL32UTF8
+      ENABLE_ARCHIVELOG: "true"
+      ENABLE_FORCE_LOGGING: "true"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      - ./oracle/init:/opt/oracle/scripts/startup:ro
+    healthcheck:
+      # the image's own check, plus the marker that oracle/init/01-cdc-ready.sh writes when users and logging are set up
+      test: ["CMD-SHELL", "/opt/oracle/checkDBStatus.sh >/dev/null && test -f /opt/oracle/oradata/.demo-ready"]
+      interval: 10s
+      timeout: 10s
+      retries: 60
+      start_period: 30s
 
 volumes:
   broker-data:
@@ -363,3 +404,5 @@ volumes:
   c3-config:
   c3-data:
   datagen-output:
+  flink-checkpoints:
+  oracle-data:

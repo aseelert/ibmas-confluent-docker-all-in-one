@@ -4,7 +4,7 @@ Go through the pages in this order. Each part says where to click and what you s
 
 ## 1. Insurance generator: <http://localhost:8087>
 
-**Connections.** Click Connections in the left bar. The status says **5 ready**: PostgreSQL, Kafka, Schema Registry, Debezium and Flink SQL are green, and the box at the top says "Nothing to fix". Only Oracle is off, which is expected (it is optional).
+**Connections.** Click Connections in the left bar. The status says **5 ready**: PostgreSQL, Kafka, Schema Registry, Debezium and Flink SQL are green, and the box at the top says "Nothing to fix". Only Oracle is off, which is expected: it is optional. Started with `--profile oracle`, it is green as well and the status says **6 ready**.
 
 ![Connections page: 5 ready, the data flow with PostgreSQL, Debezium, Kafka, Schema Registry and Flink SQL ready, nothing to fix](assets/screenshots/generator-connections.png)
 

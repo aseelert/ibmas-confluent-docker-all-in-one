@@ -17,7 +17,7 @@ bin/demo flink
 
 1. Open <http://localhost:8087>. The page opens on **Demo**.
 2. Choose the number of customers (start with 2,000), the language and the data quality. The quality presets plant four defects on purpose: missing e-mail, malformed e-mail, missing marital status and age outside 18 to 90.
-3. Switch **PostgreSQL** and **Kafka** on. Oracle stays off in this stack.
+3. Switch **PostgreSQL** and **Kafka** on. Oracle is only there when you started it with `--profile oracle` (see [Oracle (optional)](oracle.md)).
 4. Press the button. The dark card shows the numbers of the job and the tiles show the customers per broken rule.
 
 The same works through the API:

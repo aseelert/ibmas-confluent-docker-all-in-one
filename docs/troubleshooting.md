@@ -63,7 +63,7 @@ The Flink card is red, or `flink.insurance-pipeline` fails:
 
 ## Apple Silicon and the generator image
 
-All current tags (`2.0.1`, `2.0.0`, `latest` and the old name `CFK-ORA-PG`) are multi-arch: Docker picks the arm64 image on Apple silicon by itself. No `platform:` line is needed.
+All current tags (`2.0.2`, `2.0.1`, `2.0.0`, `latest` and the old name `CFK-ORA-PG`) are multi-arch: Docker picks the arm64 image on Apple silicon by itself. No `platform:` line is needed.
 
 ## Image pulls fail with `toomanyrequests`
 
