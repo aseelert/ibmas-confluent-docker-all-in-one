@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Small helper around docker compose for this demo. Run `bin/demo help`.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+[ -f .env ] && set -a && . ./.env && set +a
+PW=${STACK_PASSWORD:-confluent}
+DC=(docker compose)
+P_BROKER=${PORT_BROKER:-9092}; P_SR=${PORT_SCHEMA_REGISTRY:-8081}; P_CONNECT=${PORT_CONNECT:-8083}
+P_C3=${PORT_C3:-9021}; P_PG=${PORT_POSTGRES:-5432}; P_DATAGEN=${PORT_DATAGEN:-8087}; P_FLINK=${PORT_FLINK:-8082}
+CONNECTOR=insurance-postgres
+
+say() { printf '%s\n' "$*"; }
+broker() { "${DC[@]}" exec -T broker "$@"; }
+wait_http() { # wait_http <url> <seconds>
+  local i; for i in $(seq 1 "$2"); do curl -fs -o /dev/null "$1" && return 0; sleep 1; done
+  say "timeout waiting for $1" >&2; return 1
+}
+
+cmd_up() { "${DC[@]}" "${@}" up -d --build --quiet-build; say; cmd_urls; }
+cmd_down() { "${DC[@]}" --profile flink --profile stream down; }
+cmd_status() { "${DC[@]}" --profile flink --profile stream ps -a --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'; }
+cmd_logs() { "${DC[@]}" --profile flink --profile stream logs -f --tail 100 "$@"; }
+
+cmd_urls() {
+  cat <<EOT
+Control Center     http://localhost:$P_C3
+Insurance app      http://localhost:$P_DATAGEN
+Schema Registry    http://localhost:$P_SR/subjects
+Kafka Connect      http://localhost:$P_CONNECT/connectors
+Flink UI           http://localhost:$P_FLINK   (profile flink)
+Kafka (host)       localhost:$P_BROKER
+PostgreSQL         localhost:$P_PG   database insurance, user postgres, password $PW
+EOT
+}
+
+cmd_connector() {
+  wait_http "http://localhost:$P_CONNECT/connectors" 120
+  for t in insurance.bronze.customers insurance.bronze.policies; do
+    broker kafka-topics --bootstrap-server broker:29092 --create --if-not-exists --topic "$t" --partitions 3 --replication-factor 1 \
+      --config retention.ms=345600000 >/dev/null
+    say "topic $t ready"
+  done
+  local body; body=$(sed "s/__PASSWORD__/$PW/" config/connector.json)
+  # PUT on /connectors/<name>/config creates or updates, so this can run again
+  printf '%s' "$body" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["config"]))' \
+    | curl -fsS -X PUT -H 'Content-Type: application/json' -d @- "http://localhost:$P_CONNECT/connectors/$CONNECTOR/config" | python3 -c 'import json,sys; print("connector", json.load(sys.stdin)["name"], "registered")'
+  sleep 5
+  curl -fs "http://localhost:$P_CONNECT/connectors/$CONNECTOR/status"; echo
+}
+
+cmd_flink() {
+  "${DC[@]}" --profile flink up -d --build --quiet-build flink-jobmanager flink-taskmanager
+  wait_http "http://localhost:$P_FLINK/overview" 120
+  # open source Flink does not create topics: create the output topics first, upsert tables compacted
+  while read -r topic policy; do
+    broker kafka-topics --bootstrap-server broker:29092 --create --if-not-exists --topic "$topic" --partitions 3 --replication-factor 1 \
+      --config cleanup.policy="$policy" >/dev/null
+  done <<EOT
+insurance.silver.customers compact
+insurance.silver.policies_enriched compact
+insurance.silver.violations delete
+insurance.gold.customer_kpis compact
+insurance.gold.income_by_segment compact
+insurance.gold.customers_per_minute compact
+EOT
+  local running; running=$(curl -fs "http://localhost:$P_FLINK/jobs/overview" | python3 -c 'import json,sys; print(sum(1 for j in json.load(sys.stdin)["jobs"] if j["state"]=="RUNNING"))')
+  if [ "$running" != 0 ] && [ "${1:-}" != --force ]; then
+    say "$running Flink job(s) already running, not submitting again (use: bin/demo flink --force)"; return 0
+  fi
+  # tables and views first (0*), then all INSERTs (1*, 2*) as one statement set = one Flink job
+  if [ "$running" != 0 ]; then   # --force: cancel the running jobs first so there are never two copies
+    for j in $(curl -fs "http://localhost:$P_FLINK/jobs/overview" | python3 -c 'import json,sys; print(" ".join(j["jid"] for j in json.load(sys.stdin)["jobs"] if j["state"]=="RUNNING"))'); do
+      curl -fs -X PATCH "http://localhost:$P_FLINK/jobs/$j?mode=cancel" >/dev/null; done
+    sleep 3
+  fi
+  "${DC[@]}" exec -T flink-jobmanager sh -c '{ cat /sql/0*.sql; echo "EXECUTE STATEMENT SET BEGIN"; cat /sql/[12]*.sql; echo "END;"; } > /tmp/pipeline.sql
+    ./bin/sql-client.sh -f /tmp/pipeline.sql 2>&1 | grep -E "\\[ERROR\\]|Exception|Caused by|Job ID"'
+  say "flink-sql/pipeline files submitted"
+  sleep 5
+  curl -fs "http://localhost:$P_FLINK/jobs/overview" | python3 -c 'import json,sys; [print(j["state"], j["name"][:90]) for j in json.load(sys.stdin)["jobs"]]'
+}
+
+cmd_validate() { "${DC[@]}" exec -T datagen python -m app.cli validate; }
+
+cmd_reset() {
+  say "This removes the containers and ALL volumes of the compose project confluent-demo (Kafka, PostgreSQL, Control Center, generator files)."
+  say "Other Docker projects are not touched."
+  read -r -p "Type yes to continue: " a
+  [ "$a" = yes ] || { say aborted; exit 1; }
+  "${DC[@]}" --profile flink --profile stream down -v --remove-orphans
+}
+
+cmd_help() {
+  cat <<EOT
+bin/demo <command>
+  up [--profile flink] [--profile stream]   start the stack (build, pull, wait is done by compose)
+  down                  stop, keep data
+  status                containers and health
+  urls                  addresses and logins
+  connector             create the topics and register the Debezium connector
+  flink                 start Flink (profile flink) and submit flink-sql/*.sql
+  validate              end-to-end check of the generator (python -m app.cli validate)
+  logs [service]        follow logs
+  reset                 ask, then delete containers and volumes of this project
+EOT
+}
+
+c=${1:-help}; shift || true
+case $c in
+  up|down|status|logs|urls|connector|flink|validate|reset|help) "cmd_$c" "$@";;
+  *) cmd_help; exit 2;;
+esac
