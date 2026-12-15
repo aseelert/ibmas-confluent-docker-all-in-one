@@ -6,18 +6,7 @@ You do not need to know Confluent or Docker well. The next pages take you from n
 
 ## The flow in one picture
 
-```mermaid
-flowchart LR
-  classDef src fill:#e5e7eb,stroke:#6b7280,color:#111827
-  classDef kafka fill:#d9a066,stroke:#8a5a2b,color:#1f1306
-  classDef flink fill:#6047ff,stroke:#3b2bb3,color:#ffffff
-  classDef res fill:#e6c14f,stroke:#9a7b12,color:#2a2005
-  G[Data generator<br/>fake customers]:::src -->|rows| PG[(PostgreSQL)]:::src
-  PG -->|Debezium copies changes| K[Kafka topics<br/>bronze]:::kafka
-  G -->|direct send| K
-  K -->|Flink SQL<br/>optional| S[Clean data<br/>silver]:::flink
-  S --> GO[Summaries<br/>gold]:::res
-```
+--8<-- "docs/snippets/overview-flow.html"
 
 Bronze means the data as it arrives, silver means checked and cleaned, gold means ready-made summaries. [Data lineage](lineage.md) explains this in detail.
 

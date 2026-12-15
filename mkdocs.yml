@@ -77,6 +77,9 @@ markdown_extensions:
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
 
+exclude_docs: |
+  snippets/
+
 nav:
   - Overview: index.md
   - What you need: requirements.md

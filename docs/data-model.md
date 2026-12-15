@@ -4,16 +4,19 @@ Topic and table names follow `<domain>.<layer>.<entity>`. The domain is `insuran
 
 ## Flow
 
-```text
-PG insurance.customers, insurance.policies
-  --Debezium insurance-postgres--> insurance.bronze.customers, insurance.bronze.policies      (CDC envelope before/after/op)
-generator Kafka sink ------------> insurance.bronze.customers_direct, insurance.bronze.policies_direct   (second source)
-  --Flink (4 rules, passes)------> insurance.silver.customers          (upsert by source_system + cust_id)
-  --Flink (4 rules, fails)-------> insurance.silver.violations         (append)
-  --Flink (left join)------------> insurance.silver.policies_enriched  (upsert by contract_id)
-  --Flink (from silver)----------> insurance.gold.customer_kpis, insurance.gold.income_by_segment, insurance.gold.customers_per_minute
-generator canary ----------------> insurance.ops.healthcheck
-```
+--8<-- "docs/snippets/lineage-insurance.html"
+
+Read it from left to right; the purple numbers are the files in `flink-sql/` (see [Data lineage](lineage.md)). The
+generator also writes one test message per check to `insurance.ops.healthcheck`.
+
+| Topic | Written by | Kind | Key |
+|---|---|---|---|
+| `insurance.bronze.customers`, `insurance.bronze.policies` | Debezium `insurance-postgres` | CDC envelope (before, after, op) | row id |
+| `insurance.bronze.customers_direct`, `insurance.bronze.policies_direct` | the generator's Kafka target | Avro rows | row id |
+| `insurance.silver.customers` | Flink `10` (passes all 4 rules) | upsert | source_system + cust_id |
+| `insurance.silver.violations` | Flink `11` (breaks a rule) | append | none |
+| `insurance.silver.policies_enriched` | Flink `12` (left join) | upsert | contract_id |
+| `insurance.gold.*` | Flink `20` (from silver) | upsert | see [Data lineage](lineage.md) |
 
 ## PostgreSQL
 

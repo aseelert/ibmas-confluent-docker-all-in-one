@@ -1,63 +1,10 @@
 # Data lineage
 
-This page shows where every topic comes from and what happens on the way. Read it left to right: sources on the left, gold results on the right. Every purple box is one SQL statement you can find in `flink-sql/`.
+This page shows where every topic comes from and what happens on the way. Read it left to right: sources on the left, gold results on the right. Every purple number is a SQL file in `flink-sql/`, explained further down.
 
-```mermaid
-flowchart LR
-  classDef src fill:#e5e7eb,stroke:#6b7280,color:#111827
-  classDef bronze fill:#d9a066,stroke:#8a5a2b,color:#1f1306
-  classDef silver fill:#b7bec7,stroke:#6b7280,color:#111827
-  classDef gold fill:#e6c14f,stroke:#9a7b12,color:#2a2005
-  classDef flink fill:#6047ff,stroke:#3b2bb3,color:#ffffff
+--8<-- "docs/snippets/lineage-insurance.html"
 
-  GEN[Generator]:::src
-  PG[(PostgreSQL)]:::src
-
-  subgraph Bronze
-    BC[customers]:::bronze
-    BP[policies]:::bronze
-    BD[customers_direct]:::bronze
-  end
-
-  subgraph Flink
-    F10[10 merge<br/>4 rules]:::flink
-    F11[11 violations]:::flink
-    F12[12 join]:::flink
-    F20[20 aggregate]:::flink
-  end
-
-  subgraph Silver
-    SC[customers]:::silver
-    SV[violations]:::silver
-    SP[policies_enriched]:::silver
-  end
-
-  subgraph Gold
-    GK[customer_kpis]:::gold
-    GS[income_by_segment]:::gold
-    GM[customers_per_minute]:::gold
-  end
-
-  GEN -->|rows| PG
-  GEN -->|Avro| BD
-  PG -->|CDC| BC
-  PG -->|CDC| BP
-  BC --> F10
-  BD --> F10
-  BC --> F11
-  BD --> F11
-  BP --> F12
-  F10 --> SC
-  F11 --> SV
-  SC --> F12
-  F12 --> SP
-  SC --> F20
-  F20 --> GK
-  F20 --> GS
-  F20 --> GM
-```
-
-Topic names start with `insurance.<layer>.`, for example `insurance.silver.customers`. The Flink statement `20` is three statements (KPIs, segments, per minute) shown as one box.
+Topic names start with `insurance.<layer>.`, for example `insurance.silver.customers`. File `20` holds the three gold statements (KPIs, segments, per minute). All statements run together as one Flink job, `insurance-pipeline`.
 
 ## Topics at a glance
 

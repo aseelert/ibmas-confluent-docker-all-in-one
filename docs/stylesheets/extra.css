@@ -341,4 +341,23 @@ body { background: var(--cf-bg); font-family: "Inter", -apple-system, BlinkMacSy
 .md-typeset .highlight span.filename + pre { margin-top: 0; }
 .md-typeset .highlight span.filename + pre > code { border-top-left-radius: 0; border-top-right-radius: 0; }
 /* names in tables stay on one line */
-.md-typeset table:not([class]) code { white-space: nowrap; word-break: keep-all; }
+.md-typeset table:not([class]) td:first-child code { white-space: nowrap; word-break: keep-all; }
+
+/* one neutral look for every note type: grey round "i", no coloured bar (as on docs.confluent.io) */
+.md-typeset .admonition > .admonition-title::before, .md-typeset details > summary::before {
+  background-color: var(--md-default-fg-color--light) !important;
+  -webkit-mask-image: var(--md-admonition-icon--info) !important; mask-image: var(--md-admonition-icon--info) !important;
+}
+.md-typeset .admonition.warning > .admonition-title::before, .md-typeset .admonition.danger > .admonition-title::before,
+.md-typeset details.warning > summary::before {
+  background-color: #c2410c !important;
+  -webkit-mask-image: var(--md-admonition-icon--warning) !important; mask-image: var(--md-admonition-icon--warning) !important;
+}
+.md-typeset .admonition > .admonition-title, .md-typeset details > summary { background-color: transparent !important; }
+
+/* screenshots: thin frame */
+.md-typeset p > img, .md-typeset figure > img { border: 1px solid var(--md-default-fg-color--lightest); border-radius: 8px; }
+.ln .ln-off rect { fill: #fff; stroke: #b4b3c0; stroke-dasharray: 4 3; }
+.ln .ln-off .ln-t, .ln .ln-off .ln-s { fill: #8f8e9c; }
+.ln .ln-e.ln-dim { stroke-dasharray: 4 3; opacity: .6; }
+[data-md-color-scheme="slate"] .ln .ln-off rect { fill: transparent; }

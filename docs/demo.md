@@ -2,10 +2,8 @@
 
 The demo follows fake insurance customers and policies from the generator through PostgreSQL, Debezium and Kafka into Flink silver and gold tables.
 
-```text
-generator --> PostgreSQL --Debezium--> insurance.bronze.customers / policies --+
-          \--> Kafka (Avro) ---------> insurance.bronze.customers_direct ------+--> Flink SQL --> silver --> gold
-```
+--8<-- "docs/snippets/overview-flow.html"
+
 
 Start the stack, register the connector, and start Flink first:
 
