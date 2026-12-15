@@ -5,11 +5,42 @@
 | | Without Flink | With Flink | With Flink and Oracle |
 |---|---|---|---|
 | Memory that Docker can use | 6 GiB | 8 GiB | 10 GiB |
-| Memory the containers really use (measured) | about 4.7 GiB | about 6.2 GiB | about 7.9 GiB |
+| Memory the containers really use (measured) | about 4.7 GiB | about 6.2 GiB | about 8.2 GiB |
 | CPU cores | 4 | 4, more is better | 4, more is better |
 | Free disk space | 8 GiB | 10 GiB | 22 GiB (the Oracle image alone is 9.5 GB) |
 
-A Mac or PC with 16 GB of memory is comfortable. The numbers were measured on a Mac with Apple Silicon running OrbStack. The first start downloads about 7 GB of images (they stay on disk afterwards), so use a decent connection.
+A Mac or PC with 16 GB of memory is comfortable. The numbers were measured on the Mac below. The first start downloads about 7 GB of images (they stay on disk afterwards), so use a decent connection.
+
+### The machine the numbers come from
+
+Everything on this site was tested on one machine. A smaller one works as long as Docker gets the memory in the table above.
+
+| | |
+|---|---|
+| Computer | MacBook Pro (model Mac16,5), Apple M4 Max, 14 CPU cores (10 performance, 4 efficiency), 36 GB memory |
+| Operating system | macOS 26.6 |
+| Container runtime | OrbStack 2.2.4 with Docker Engine 29.8 and Docker Compose 5.5 |
+| What Docker could use | 14 CPU cores and 15.7 GiB memory (OrbStack's default limit on this Mac) |
+| Start from zero | `bin/demo up --profile flink --profile oracle` ready after 80 seconds, with the images already on disk; Oracle alone needs about 50 seconds |
+
+Memory of each container, measured on 15 December 2026 with Flink and Oracle, after 3,000 customers and a streaming round
+(`docker stats`):
+
+| Container | Memory |
+|---|---|
+| Oracle | 2.05 GiB |
+| Kafka Connect (Debezium) | 1.47 GiB |
+| Kafka broker | 1.40 GiB |
+| Flink TaskManager | 0.91 GiB |
+| Control Center | 0.72 GiB |
+| Flink JobManager | 0.63 GiB |
+| Schema Registry | 0.45 GiB |
+| Kafbat UI | 0.34 GiB |
+| Insurance generator | 0.11 GiB |
+| Prometheus | 0.09 GiB |
+| PostgreSQL | 0.05 GiB |
+| Alertmanager | 0.02 GiB |
+| **All 12 containers** | **8.24 GiB** |
 
 ## Software
 
