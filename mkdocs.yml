@@ -1,5 +1,5 @@
 site_name: Confluent Platform on Docker
-site_description: Confluent Platform, Kafka Connect, Debezium, Control Center and Flink SQL on a laptop with Docker Compose
+site_description: "Streaming Local: Confluent Platform on your laptop with Docker Compose, based on cp-all-in-one. Kafka, Schema Registry, Debezium CDC, Flink SQL, Control Center, optional Oracle and an insurance data generator."
 site_url: https://aseelert.github.io/ibmas-confluent-docker-all-in-one/
 repo_url: https://github.com/aseelert/ibmas-confluent-docker-all-in-one
 repo_name: aseelert/ibmas-confluent-docker-all-in-one
