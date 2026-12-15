@@ -22,7 +22,7 @@ The `.env` file holds the few settings you may want to change. **Every value has
 | `STACK_PASSWORD` | `confluent` | optional | the password of the PostgreSQL accounts. Change it before the first start |
 | `PORT_POSTGRES` | `15432` | only if 5432 is taken | the port on your computer |
 | `PORT_*` (others) | `PORT_C3=19021` | only if a port is taken | other ports, see [Services and ports](services.md) |
-| `DATAGEN_TAG` | `2.0.0` | optional | the version of the data generator image |
+| `DATAGEN_TAG` | `2.0.1` | optional | the version of the data generator image |
 | `BROKER_HEAP`, `CONNECT_HEAP` | `768m` | optional | lower them if your computer is short on memory |
 
 The data generator needs no extra settings. Its connection to PostgreSQL, Kafka and Schema Registry is already filled in inside `docker-compose.yml`, because it knows the names of the other containers. If you use the generator on its own somewhere else, it needs its own settings; see its [documentation](https://aseelert.github.io/ibmas-datagen-insurance/).

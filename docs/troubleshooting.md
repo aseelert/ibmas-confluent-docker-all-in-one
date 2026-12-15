@@ -58,7 +58,7 @@ The generator checks Flink statements through the Confluent Manager for Flink RE
 
 ## Apple Silicon and the generator image
 
-The tags `2.0.0` and `latest` are multi-arch. The older tag `CFK-ORA-PG` is amd64 only; with it add `platform: linux/amd64` to the generator services (OrbStack runs it through Rosetta).
+All current tags (`2.0.1`, `2.0.0`, `latest` and the old name `CFK-ORA-PG`) are multi-arch: Docker picks the arm64 image on Apple silicon by itself. No `platform:` line is needed.
 
 ## Image pulls fail with `toomanyrequests`
 

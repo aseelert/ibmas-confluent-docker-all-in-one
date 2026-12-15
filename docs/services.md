@@ -65,6 +65,6 @@ All tags can be changed in `.env`. Every tag below was checked against Docker Hu
 | `postgres` | 18 | OpenShift variant: `quay.io/sclorg/postgresql-18-c9s` |
 | Apache Flink | 2.3.1 (`flink:2.3.1-scala_2.12-java17`) | the Kafka connector jar `5.1.0-2.3` and `flink-sql-avro-confluent-registry` 2.3.1 are added from Maven Central |
 | `ghcr.io/kafbat/kafka-ui` | v1.5.1 | latest release, amd64 and arm64 |
-| `aseelert/insurance-data-generator` | 2.0.0 | amd64 and arm64 |
+| `aseelert/insurance-data-generator` | 2.0.1 | amd64 and arm64 |
 
 The older generator tag `CFK-ORA-PG` is amd64 only. If you use it on Apple Silicon, add `platform: linux/amd64` to the three generator services.
