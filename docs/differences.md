@@ -11,7 +11,7 @@ The [OpenShift variant](https://github.com/aseelert/ibmas-confluent-openshift) (
 | Connect | 2 workers, plugins installed at pod start (7 to 15 minutes) | 1 worker, plugins baked into the image at build time (about 1 minute to start) |
 | Flink | Confluent Manager for Apache Flink, `cp-flink-sql` 2.3, one cluster per statement, Kafka and Schema Registry catalogs | open source Flink 2.3.1, one session cluster, tables declared by hand, all INSERTs in one job |
 | Flink SQL | Confluent dialect (`DISTRIBUTED INTO`, `changelog.mode`, `FROM_CHANGELOG`, catalog tables) | open source dialect (`upsert-kafka`, `debezium-avro-confluent`, explicit `CREATE TABLE`) |
-| Flink statement checks in `validate` | read through the CMF REST API | skipped (no CMF) |
+| Flink checks (generator and `validate`) | statements and their phase, read through the CMF REST API (`CMF_URL`) | the job and its state, read through the Flink REST API (`FLINK_REST_URL`) |
 | PostgreSQL | `quay.io/sclorg/postgresql-18-c9s`, shared volume, retail and insurance databases | `postgres:18`, insurance database only |
 | Retail demo | included (orders, sales by country) | not included |
 | Generator | 2 replicas, CronJob every minute that loops every 10 s | one container, optional `stream` profile that loops every 10 s |

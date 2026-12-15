@@ -80,4 +80,4 @@ Every 10 seconds the loop inserts 5 customers and updates 3 rows, so Debezium sh
 bin/demo validate
 ```
 
-This runs `python -m app.cli validate` inside the generator container: PostgreSQL settings, Kafka topics, Schema Registry subjects, the connector state, and whether the number of rows in PostgreSQL matches the CDC events. In a test run on OrbStack it reported 33 passed, 0 failed, 2 skipped. The checks of Flink statements go through Confluent Manager for Flink, which does not exist here, so they are skipped and are not a pass. The silver and gold topics are still checked for existence and row counts.
+This runs `python -m app.cli validate` inside the generator container: PostgreSQL settings, Kafka topics, Schema Registry subjects, the connector state, and whether the number of rows in PostgreSQL matches the CDC events. It also checks that the Flink job `insurance-pipeline` runs (through the Flink REST API) and that the silver topics and the violations match the rows in PostgreSQL. In a test run on OrbStack with Flink it reported 34 passed, 0 failed, 1 skipped (`generator.last_run`, see [Check that it works](verify.md)).

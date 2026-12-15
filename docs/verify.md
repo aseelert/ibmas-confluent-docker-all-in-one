@@ -4,23 +4,26 @@ Go through the pages in this order. Each part says where to click and what you s
 
 ## 1. Insurance generator: <http://localhost:8087>
 
-**Connections.** Click Connections in the left bar. PostgreSQL and Kafka should be green and say Ready, and the box at the top says "Nothing to fix". Flink SQL is grey, "not in use", and Oracle is off. That is expected: the generator reads Flink statements through Confluent Manager for Flink, which does not exist on Docker. Flink itself works, see below.
+**Connections.** Click Connections in the left bar. The status says **5 ready**: PostgreSQL, Kafka, Schema Registry, Debezium and Flink SQL are green, and the box at the top says "Nothing to fix". Only Oracle is off, which is expected (it is optional).
 
-![Connections page with PostgreSQL, Kafka, Debezium and Schema Registry ready](assets/screenshots/generator-connections.png)
+![Connections page: 5 ready, the data flow with PostgreSQL, Debezium, Kafka, Schema Registry and Flink SQL ready, nothing to fix](assets/screenshots/generator-connections.png)
 
-*What it proves: the generator can reach PostgreSQL (with 2,080 customers in this run), Kafka and Schema Registry, and Debezium is reading the database.*
+*What it proves: the generator can reach PostgreSQL, Kafka and Schema Registry, Debezium is reading the database, and the Flink job runs. The generator reads Flink through its REST API (`FLINK_REST_URL`, already set in `docker-compose.yml`).*
 
-**Generate and send.** Click Demo, choose 2,000 customers, keep PostgreSQL and Kafka switched on, and press **Generate and send**. The dark card then shows the real numbers of the run, and the tiles show how many customers broke each data quality rule on purpose.
+!!! note "Started without Flink?"
+    Without `--profile flink` the Flink card is grey and says *Flink is not started*. That is not an error. Start it any time with `bin/demo flink`; the card turns green at the next check.
 
-![Demo page where one button generates and sends the data](assets/screenshots/generator-demo.png)
+**Generate and send.** Click Demo, choose 2,000 customers, keep PostgreSQL and Kafka switched on, and press **Generate and send**. The dark card then shows the real numbers of the run, and the tiles show how many customers broke each data quality rule on purpose. Below, **Where the rows travel** follows the run through every station, up to Flink SQL (the violations it found) and Silver and Gold (the clean rows).
 
-*What it proves: you control the size and the share of bad data, and the same data goes to PostgreSQL and Kafka at once.*
+![Demo page after a run of 2,000 customers: 1,772 clean, 228 with a defect; the stations PostgreSQL, Debezium, Kafka, Flink SQL and Silver and Gold all count this run](assets/screenshots/generator-demo.png)
 
-**Live stream.** Click Live stream and press **Run one round now**, or **Start repeating** to send 5 new customers every 10 seconds. The picture shows the rows travelling through PostgreSQL, Debezium, Schema Registry and the topics.
+*What it proves: you control the size and the share of bad data, the same data goes to PostgreSQL and Kafka at once, and Flink sorts it into clean rows and violations within seconds.*
 
-![Live stream page with the flow picture](assets/screenshots/generator-stream.png)
+**Live stream.** Click Live stream and press **Run one round now**, or **Start repeating** to send 5 new customers every 10 seconds. The picture shows the rows travelling through PostgreSQL, Debezium, Schema Registry, the topics and Flink SQL into Silver, Gold and Violations.
 
-*What it proves: new rows in PostgreSQL turn into change events in Kafka within seconds.*
+![Live stream page: the rows of one round travel through PostgreSQL, Debezium, Schema Registry and the topics, Flink SQL joins and checks them, Silver, Gold and Violations count them](assets/screenshots/generator-stream.png)
+
+*What it proves: new rows in PostgreSQL turn into change events in Kafka, and Flink turns them into clean and rejected rows, within seconds.*
 
 **Analytics.** Click Analytics to see what the silver topic holds: correct customers, age, income and marital status, built from the Flink output.
 
@@ -36,14 +39,20 @@ PASS  postgres.slot               slot active=True, unconsumed WAL 0.00 MB
 PASS  topic.insurance.bronze.customers   3 partitions, RF 1, min.isr 1, under-replicated 0
 PASS  schema.insurance.bronze.customers-value   version 1, AVRO
 PASS  connect.connector           connector RUNNING, tasks ['RUNNING']
-PASS  reconcile.cdc.customers     PostgreSQL 2000 rows, CDC topic insurance.bronze.customers holds 2000 events
-SKIP  flink                       No Flink address is set (CMF_URL)
-{"pass": 33, "warn": 0, "fail": 0, "skip": 2}
+PASS  flink.insurance-pipeline    job RUNNING: running, 14 of 14 tasks running
+PASS  reconcile.cdc.customers     PostgreSQL 310 rows, CDC topic insurance.bronze.customers holds 332 events
+PASS  reconcile.curated.customers 579 events vs 310 rows in PostgreSQL
+PASS  reconcile.governance        30 customers have a defect in PostgreSQL (...), 76 violation events in Kafka
+SKIP  generator.last_run          this pod has not run a round yet; ...
+{"pass": 34, "warn": 0, "fail": 0, "skip": 1}
 ```
 
-![Validate pipeline page after a run, passed in part](assets/screenshots/generator-validate.png)
+![Validate pipeline page after a run: Passed, 35 passed, 0 warnings, 0 failed, 0 skipped](assets/screenshots/generator-validate.png)
 
-*What it proves: from the database to the topics, the numbers match. The `SKIP` for Flink is expected on Docker.*
+*What it proves: from the database through Flink to the silver topics, the numbers match. **0 failed** is what counts.*
+
+* The one `SKIP` in the terminal (`generator.last_run`) only means the `bin/demo validate` process itself has not sent a round; on the page it passes once you ran a round there.
+* Without Flink (no `--profile flink`) the Flink check and the silver and gold checks are skipped: `{"pass": 24, "warn": 0, "fail": 0, "skip": 11}` in a test run. Skipped means "not in this setup", not "broken".
 
 ## 2. Kafbat UI: <http://localhost:8080>
 

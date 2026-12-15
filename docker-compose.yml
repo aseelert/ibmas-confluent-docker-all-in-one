@@ -28,8 +28,10 @@ x-datagen-env: &datagen-env
   # Pipeline checks
   CONNECT_URL: http://connect:8083
   CONNECTOR_NAME: insurance-postgres
-  # Flink SQL statements are run with the SQL client, not through Confluent Manager for Flink (CMF).
+  # Flink: open source Flink (profile flink), read through the JobManager REST API. There is no Confluent Manager for Flink
+  # (CMF) here, so CMF_URL stays empty. Without the flink profile the generator shows Flink as "not in this setup".
   CMF_URL: ""
+  FLINK_REST_URL: http://flink-jobmanager:8081
   OUTPUT_DIR: /app/output
   # Continuous stream
   STREAM_SINKS: postgres,kafka

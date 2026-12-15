@@ -52,9 +52,14 @@ The job state lives inside the task manager and no restart policy resubmits the 
 * Check the job: <http://localhost:8082>, tab Exceptions.
 * The sources read from the earliest offset. When a topic was deleted and created again, run `bin/demo flink --force`.
 
-## `bin/demo validate` shows skipped Flink checks
+## The generator says "Flink is not started", or `validate` skips Flink
 
-The generator checks Flink statements through the Confluent Manager for Flink REST API. That does not exist on Docker, so `CMF_URL` is empty and these checks are reported as `SKIP`, not as passed. Whether Flink works is visible in the silver and gold topic checks and in the Flink web UI.
+The generator reads the Flink jobs through the JobManager REST API (`FLINK_REST_URL: http://flink-jobmanager:8081` in `docker-compose.yml`). When the Flink containers are not running (no `--profile flink`), that name does not exist, so the Flink card is grey and the Flink, silver and gold checks are skipped. Start Flink with `bin/demo flink`.
+
+The Flink card is red, or `flink.insurance-pipeline` fails:
+
+* No job: `bin/demo flink` submits it. A job that ended (FINISHED, CANCELED, FAILED) does not process data; submit it again with `bin/demo flink --force`. Older cancelled copies of the job are ignored, only the newest counts.
+* "no TaskManager is registered": `docker compose --profile flink up -d flink-taskmanager`.
 
 ## Apple Silicon and the generator image
 
