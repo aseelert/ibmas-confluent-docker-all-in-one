@@ -15,11 +15,11 @@ Oracle is **off by default**. Nothing changes for you until you switch it on.
 | Supplemental logging | minimal and `ALL COLUMNS` | the redo log carries the whole row of every change |
 | User `CDC` | `LOGMINING`, `SELECT ANY TABLE`, `SELECT ANY DICTIONARY`, `SELECT ANY TRANSACTION` | the account a CDC tool reads the changes with |
 | User `CDCDEMO` | the schema of the generator's tables | the generator creates its tables here at the first send |
-| Password | `STACK_PASSWORD` (default `confluent`) for `SYS`, `SYSTEM`, `CDC`, `CDCDEMO` | one lab password, as for the rest of the stack |
+| Password | `STACK_PASSWORD` (default `confluent`) for `SYS`, `SYSTEM`, `CDC`, `CDCDEMO`, set again at every start | one lab password, as for the rest of the stack |
 
 The settings follow the Oracle database of the IBM Data Replication demo, so data and tables look the same in both.
 
-The script `oracle/init/01-cdc-ready.sh` does the preparation. The image runs it at every start, after the database is open. Every step can run again: on a new volume it sets everything up, later it changes nothing. The container is only *healthy* when the script has finished, and the generator waits for that.
+The script `oracle/init/01-cdc-ready.sh` does the preparation. The image runs it at every start, after the database is open. Every step can run again: on a new volume it sets everything up, later it changes nothing. The container is only *healthy* when the script has finished (also after a restart), and the generator waits for that.
 
 ## What you need in addition
 
@@ -172,12 +172,36 @@ SQL\*Plus inside the container, no client needed on your computer:
 docker compose exec oracle sqlplus cdcdemo/confluent@//localhost:1521/FREEPDB1
 ```
 
+The German tables have German column names, the English ones English names:
+
+| Table | Columns (the first ones) |
+|---|---|
+| `IBMAS_CUSTOMERS_EN` | `CUST_ID`, `FIRST_NAME`, `LAST_NAME`, `GENDER`, `DATE_OF_BIRTH`, `STREET_ADDRESS`, `CITY`, `EMAIL_ADDRESS`, `MARITAL_STATUS`, `ANNUAL_INCOME`, ... |
+| `IBMAS_POLICIES_EN` | `CONTRACT_ID`, `CUST_ID`, `POLICY_TYPE`, `POLICY_START_DATE`, `PREMIUM_AMOUNT`, `COVERAGE_AMOUNT`, `POLICY_STATUS`, ... |
+| `IBMAS_CUSTOMERS_DE` | `KUNDEN_ID`, `VORNAME`, `NACHNAME`, `GESCHLECHT`, `GEBURTSDATUM`, `STRASSE`, `STADT`, `E_MAIL`, `FAMILIENSTAND`, `JAHRESEINKOMMEN`, ... |
+| `IBMAS_POLICIES_DE` | `VERTRAGS_ID`, `KUNDEN_ID`, `VERSICHERUNGSART`, `VERTRAGSBEGINN`, `PRAEMIENBETRAG`, `VERSICHERUNGSSUMME`, `VERTRAGSSTATUS`, ... |
+
 ```sql
-select count(*), count(distinct cust_id) from ibmas_customers_de;
-select c.name, c.city, p.policy_type, p.policy_status
-  from ibmas_customers_de c join ibmas_policies_de p on p.cust_id = c.cust_id
+select k.vorname || ' ' || k.nachname as name, k.stadt, v.versicherungsart, v.vertragsstatus, v.praemienbetrag
+  from ibmas_customers_de k join ibmas_policies_de v on v.kunden_id = k.kunden_id
  fetch first 5 rows only;
+
+select policy_status, count(*), round(sum(premium_amount)) as premium
+  from ibmas_policies_en group by policy_status order by 2 desc;
 ```
+
+```text
+NAME                     STADT            VERSICHERUNGSART          VERTRAGSSTATUS  PRAEMIENBETRAG
+Notburga Stadelmann      Altötting        Senioren Gesundheit       Ausstehend             3966.81
+Ilja Schleich            Feuchtwangen     Krankenversicherung       Aktiv                  6692.23
+
+POLICY_STATUS    COUNT(*)    PREMIUM
+Active               1419    9129211
+Expired               271    1867369
+```
+
+Umlauts need a UTF-8 client: with SQL\*Plus in the container, start it as
+`docker compose exec -e NLS_LANG=AMERICAN_AMERICA.AL32UTF8 oracle sqlplus ...`.
 
 ## The generator's settings
 
@@ -204,6 +228,6 @@ For a generator that runs on its own against another Oracle, see [Configuration]
 | `oracle` stays `starting` for more than 5 minutes | too little memory for Docker | give Docker at least 10 GB, see [What you need](requirements.md) |
 | `demo-oracle: setup FAILED` in the log | the preparation stopped, the lines above say why | fix the cause, then `docker compose restart oracle` (the script runs again) |
 | Oracle card is grey, *off* | the generator started without `ORACLE_ENABLED=true` | `bin/demo oracle` |
-| `ORA-01017: invalid username/password` | `STACK_PASSWORD` changed after the first start; the database keeps the old password | use the old password, or `bin/demo reset` |
+| `ORA-01017: invalid username/password` | `STACK_PASSWORD` was changed, but the `oracle` container still runs with the old one | `docker compose up -d oracle` (with the profile): at its start the passwords of `SYS`, `SYSTEM`, `CDC` and `CDCDEMO` are set to `STACK_PASSWORD` again; restart the generator as well |
 | `ORA-12514` with `FREEPDB1` | the database is still opening | wait until the container is `healthy` |
 | port 1521 is already allocated | another Oracle runs on your computer | `PORT_ORACLE=11521` in `.env` |

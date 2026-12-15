@@ -69,6 +69,18 @@ All current tags (`2.0.2`, `2.0.1`, `2.0.0`, `latest` and the old name `CFK-ORA-
 
 Docker Hub allows 100 anonymous pulls per 6 hours per IP. Run `docker login` once.
 
+## `No such image` during the first start
+
+Seen once in a test from scratch, with the Oracle image (9.5 GB) downloading at the same time: `bin/demo up` stopped with
+`Error response from daemon: No such image: confluentinc/cp-enterprise-control-center-next-gen:2.7.1`. Compose had found
+the image at the start and did not download it, and it was removed from the computer before its container was created (by a
+clean-up such as `docker image prune -a` while the demo was stopped). Run `bin/demo up` again: it downloads what is missing and
+starts the rest.
+
+## Oracle
+
+See [Oracle (optional)](oracle.md#when-something-goes-wrong).
+
 ## Flink job is `RESTARTING` right after the first submit
 
 A source topic did not exist yet. The generator creates `insurance.bronze.customers_direct` and `policies_direct` only on its first send, and Debezium topics are created by `bin/demo connector`. A Flink Kafka source fails while its topic is missing and retries. `bin/demo flink` now creates all four bronze topics before it submits the SQL, and the job recovers on its own as soon as the topics exist (found in a clean start test).

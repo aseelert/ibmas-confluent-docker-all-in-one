@@ -7,8 +7,9 @@
 #                   which LogMiner-based CDC such as IBM Data Replication or Debezium needs).
 #   FREEPDB1        user CDC (LogMiner reader, as in the IBM Data Replication demo) and schema CDCDEMO (the generator's tables
 #                   IBMAS_CUSTOMERS_EN/_DE and IBMAS_POLICIES_EN/_DE, created by the generator on its first send).
-# The password of both users is ORACLE_PWD (STACK_PASSWORD in .env). At the end the file /opt/oracle/oradata/.demo-ready is
-# written; the health check of the container waits for it, so the generator only starts when all of this is done.
+# The password of both users is ORACLE_PWD (STACK_PASSWORD in .env), set again at every start like the image does for SYS and
+# SYSTEM. At the end the file /dev/shm/.demo-ready is written; the health check of the container waits for it, so the generator
+# only starts when all of this is done. /dev/shm is empty after every (re)start, so the check also waits after a restart.
 # Sourced, not executed: no `exit` here, it would stop the container's start script.
 
 demo_oracle_ready() {
@@ -54,7 +55,7 @@ SQL
   local rc=$?
   printf '%s\n' "$out" | sed 's/^/demo-oracle: /'
   if [ $rc -eq 0 ]; then
-    date -Iseconds > /opt/oracle/oradata/.demo-ready
+    date -Iseconds > /dev/shm/.demo-ready
     echo "demo-oracle: ready (CDC and CDCDEMO in FREEPDB1, supplemental logging on)"
   else
     echo "demo-oracle: setup FAILED (exit $rc), see the lines above" >&2
