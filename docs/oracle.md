@@ -25,7 +25,7 @@ The script `oracle/init/01-cdc-ready.sh` does the preparation. The image runs it
 
 | | |
 |---|---|
-| Memory | Oracle uses about 2 GiB (measured). With Flink and Oracle all containers together use about 7.9 GiB, so give Docker 10 GiB |
+| Memory | Oracle uses about 2 GiB (measured). With Flink and Oracle all containers together use about 8.2 GiB ([measured on this Mac](requirements.md#the-machine-the-numbers-come-from)), so give Docker 10 GiB |
 | Disk | about 10 GB for the image, plus 2 to 5 GB for data and archived logs |
 | Time | the first download takes a few minutes; the database itself is ready in under a minute (measured: healthy after about 50 s) |
 
