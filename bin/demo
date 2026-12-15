@@ -59,7 +59,7 @@ cmd_connector() {
 }
 
 cmd_flink() {
-  "${DC[@]}" --profile flink up -d --build --quiet-build flink-jobmanager flink-taskmanager
+  "${DC[@]}" --profile flink up -d --build flink-jobmanager flink-taskmanager
   wait_http "http://localhost:$P_FLINK/overview" 120
   # open source Flink does not create topics: create the output topics first, upsert tables compacted
   # the four bronze topics must exist too, or the Flink sources fail until they do (the generator creates the direct ones on its first send)
